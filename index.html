@@ -1,0 +1,917 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>親友距離雷達 Top 5</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://unpkg.com/exifr/dist/lite.umd.js"></script>
+  <style>
+    :root {
+      --bg: #0b0f19;
+      --card: #151c2c;
+      --card-border: #2a3650;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --nav-bg: #16a34a;
+      --call-bg: #2563eb;
+      --edit-bg: #d97706;
+      --danger: #dc2626;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      padding: 12px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Noto Sans TC", "Segoe UI", sans-serif;
+      font-size: 18px;
+    }
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .title {
+      font-size: 22px;
+      font-weight: 800;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .btn {
+      border: none;
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+      color: #fff;
+      background: #334155;
+      white-space: nowrap;
+    }
+    .btn:active { opacity: 0.8; }
+    .btn-primary { background: #0284c7; }
+    .btn-nav { background: var(--nav-bg); }
+    .btn-call { background: var(--call-bg); }
+    .btn-edit { background: var(--edit-bg); }
+    .btn-danger { background: var(--danger); }
+    .btn-sm { padding: 7px 10px; font-size: 14px; }
+
+    .status-bar {
+      background: #1e293b;
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      padding: 10px 12px;
+      margin-bottom: 12px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 15px;
+    }
+    .sim-bar {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 8px;
+      margin-bottom: 8px;
+    }
+    .sim-chip {
+      flex: 0 0 auto;
+      background: #1e293b;
+      border: 1px solid var(--card-border);
+      color: var(--text);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .sim-chip.active {
+      background: var(--accent);
+      color: #0b0f19;
+      border-color: var(--accent);
+    }
+
+    /* Top 5 單行高對比卡片 */
+    .radar-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .radar-card {
+      background: var(--card);
+      border: 2px solid var(--card-border);
+      border-radius: 14px;
+      padding: 12px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+    .rank {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: #334155;
+      color: #fff;
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      font-size: 18px;
+    }
+    .rank-1 { background: #eab308; color: #000; }
+    .info {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      overflow: hidden;
+    }
+    .alias {
+      font-size: 21px;
+      font-weight: 800;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 110px;
+    }
+    .metrics {
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--accent);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .badge-cool {
+      font-size: 12px;
+      background: #78350f;
+      color: #fde68a;
+      padding: 2px 6px;
+      border-radius: 6px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .actions {
+      display: flex;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    /* 管理面板 */
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 14px;
+      padding: 14px;
+      margin-bottom: 84px;
+    }
+    .panel-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      cursor: pointer;
+      font-size: 19px;
+      font-weight: 800;
+    }
+    .panel-body { margin-top: 14px; }
+    .hidden { display: none !important; }
+
+    .toolbar-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .full { grid-column: 1 / -1; }
+    label {
+      display: block;
+      font-size: 14px;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    input, select {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid #334155;
+      background: #0f172a;
+      color: var(--text);
+      font-size: 16px;
+    }
+    .loc-modes {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin: 8px 0;
+    }
+    #pickMap {
+      height: 240px;
+      width: 100%;
+      border-radius: 10px;
+      border: 1px solid var(--card-border);
+      margin-top: 8px;
+      background: #0f172a;
+    }
+    .hint { font-size: 14px; color: var(--muted); margin-top: 4px; }
+
+    .friend-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 14px;
+      font-size: 14px;
+    }
+    .friend-table th, .friend-table td {
+      border-bottom: 1px solid #263147;
+      padding: 8px 4px;
+      text-align: left;
+      vertical-align: middle;
+    }
+    .row-actions {
+      display: flex;
+      gap: 4px;
+      flex-wrap: nowrap;
+    }
+
+    /* 底部順訪打卡提示條 */
+    .toast {
+      position: fixed;
+      left: 12px;
+      right: 12px;
+      bottom: 12px;
+      background: #1e293b;
+      border: 2px solid var(--accent);
+      border-radius: 14px;
+      padding: 12px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.6);
+      z-index: 9999;
+    }
+
+    /* 刪除二次確認視窗 */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.8);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 10000;
+    }
+    .modal-card {
+      width: 100%;
+      max-width: 420px;
+      background: #151c2c;
+      border: 2px solid var(--danger);
+      border-radius: 16px;
+      padding: 20px;
+    }
+    .modal-title { font-size: 20px; font-weight: 800; margin-bottom: 10px; }
+    .modal-desc { font-size: 17px; color: #e2e8f0; margin-bottom: 18px; line-height: 1.5; }
+    .modal-actions { display: flex; gap: 10px; justify-content: flex-end; }
+  </style>
+</head>
+<body>
+
+  <div class="header">
+    <div class="title">🧭 親友距離雷達 Top 5</div>
+    <button class="btn btn-primary" onclick="refreshGPS()">重抓位置</button>
+  </div>
+
+  <!-- 模擬位置列 -->
+  <div class="sim-bar" id="simBar">
+    <button class="sim-chip active" data-lat="22.9765" data-lng="120.5390">模擬：杉林區</button>
+    <button class="sim-chip" data-lat="22.8856" data-lng="120.4812">模擬：旗山老街</button>
+    <button class="sim-chip" data-lat="22.6873" data-lng="120.3075">模擬：左營高鐵</button>
+    <button class="sim-chip" data-lat="22.6238" data-lng="120.3422">模擬：鳳山衛武營</button>
+  </div>
+
+  <div class="status-bar">
+    <div id="gpsStatus">目前座標：22.9765, 120.5390（杉林區）</div>
+    <div style="display:flex; gap:10px; align-items:center;">
+      <label style="margin:0; display:flex; align-items:center; gap:4px; color:#fff;">
+        <input type="checkbox" id="useOsrm" style="width:auto;" /> 真實 OSRM 路網
+      </label>
+      <select id="navApp" style="width:auto; padding:6px 8px; font-size:14px;">
+        <option value="google">Google Maps</option>
+        <option value="apple">Apple Maps</option>
+      </select>
+    </div>
+  </div>
+
+  <!-- Top 5 清單 -->
+  <div class="radar-list" id="radarList"></div>
+
+  <!-- 管理面板 -->
+  <div class="panel">
+    <div class="panel-header" onclick="togglePanel()">
+      <span>⚙️ 管理親友 / 新增編輯據點 / 備份快取</span>
+      <span id="panelArrow">▼</span>
+    </div>
+    <div class="panel-body hidden" id="panelBody">
+      <!-- 備份與快取 -->
+      <div class="toolbar-row">
+        <span id="cacheInfo" class="hint" style="margin:0; flex:1;">快取筆數：0（有效期 25 分鐘）</span>
+        <button class="btn btn-sm" onclick="clearCache()">清除快取</button>
+        <button class="btn btn-sm btn-primary" onclick="exportFriendsJson()">匯出 JSON</button>
+        <label class="btn btn-sm btn-nav" style="margin:0; cursor:pointer;">
+          匯入 JSON
+          <input type="file" id="importJsonInput" accept="application/json,.json" style="display:none;" onchange="importFriendsJson(event)" />
+        </label>
+      </div>
+
+      <hr style="border:0; border-top:1px solid #263147; margin:12px 0;" />
+
+      <!-- 新增 / 編輯親友據點 -->
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+        <h3 id="formTitle" style="margin:0; font-size:18px;">➕ 新增親友據點</h3>
+        <button id="cancelEditBtn" class="btn btn-sm hidden" onclick="cancelEdit()">取消編輯</button>
+      </div>
+
+      <div class="form-grid">
+        <div>
+          <label>姓名</label>
+          <input id="fName" placeholder="例如：王小明" />
+        </div>
+        <div>
+          <label>簡短暱稱（單行顯示用）</label>
+          <input id="fAlias" placeholder="例如：小明" />
+        </div>
+        <div>
+          <label>電話</label>
+          <input id="fPhone" placeholder="0912345678" />
+        </div>
+        <div>
+          <label>標籤（逗號分隔）</label>
+          <input id="fTags" placeholder="喝茶,假日佳" />
+        </div>
+
+        <div class="full">
+          <label>地址（可手動輸入，或由照片/地圖帶入）</label>
+          <input id="fAddress" placeholder="例如：高雄市旗山區中山路1號" />
+        </div>
+
+        <div>
+          <label>緯度 (Lat)</label>
+          <input id="fLat" type="number" step="any" placeholder="22.8856" />
+        </div>
+        <div>
+          <label>經度 (Lng)</label>
+          <input id="fLng" type="number" step="any" placeholder="120.4812" />
+        </div>
+      </div>
+
+      <!-- 三種定位方式按鈕 -->
+      <div class="loc-modes">
+        <button class="btn btn-sm btn-primary" onclick="geocodeAddress()">📍 地址轉座標</button>
+        <button class="btn btn-sm" onclick="reverseGeocodeInput()">🔄 座標轉地址</button>
+        <label class="btn btn-sm" style="margin:0; display:inline-block; background:#7c3aed; color:#fff; cursor:pointer;">
+          📷 照相定位 (EXIF)
+          <input type="file" id="photoInput" accept="image/*" style="display:none;" onchange="handlePhotoExif(event)" />
+        </label>
+        <button class="btn btn-sm" style="background:#0d9488;" onclick="togglePickMap()">🗺️ 在地圖上點選</button>
+      </div>
+      <div id="locMsg" class="hint"></div>
+
+      <div id="pickMapWrap" class="hidden">
+        <div class="hint">點擊地圖任一位置，或拖曳標記即可帶入經緯度與地址：</div>
+        <div id="pickMap"></div>
+      </div>
+
+      <div style="margin-top:12px;">
+        <button id="saveFriendBtn" class="btn btn-nav" style="width:100%;" onclick="saveFriendForm()">儲存新增親友據點</button>
+      </div>
+
+      <table class="friend-table">
+        <thead>
+          <tr><th>暱稱</th><th>地址</th><th>座標</th><th>操作</th></tr>
+        </thead>
+        <tbody id="friendTableBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- 順訪打卡提示 -->
+  <div class="toast hidden" id="visitToast">
+    <span id="toastText">剛碰面了嗎？</span>
+    <div style="display:flex; gap:6px;">
+      <button class="btn btn-sm btn-nav" id="btnMarkVisited">標記已拜訪</button>
+      <button class="btn btn-sm" onclick="hideToast()">關閉</button>
+    </div>
+  </div>
+
+  <!-- 刪除二次確認視窗 -->
+  <div class="modal-backdrop hidden" id="deleteModal">
+    <div class="modal-card">
+      <div class="modal-title">⚠️ 確認刪除親友據點</div>
+      <div class="modal-desc" id="deleteModalDesc">確定要刪除嗎？刪除後無法復原。</div>
+      <div class="modal-actions">
+        <button class="btn" onclick="closeDeleteModal()">取消</button>
+        <button class="btn btn-danger" id="confirmDeleteBtn">確認刪除</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const CACHE_TTL_MS = 25 * 60 * 1000;
+    const STORAGE_FRIENDS = "radar_friends_v2";
+    const STORAGE_CACHE = "radar_route_cache_v2";
+
+    const DEFAULT_FRIENDS = [
+      { id: "f1", name: "陳阿榮", alias: "阿榮", phone: "0911000111", address: "高雄市旗山區中山路", lat: 22.8858, lng: 120.4818, tags: ["喝茶"], cooldownDays: 7, lastVisitedAt: null, enabled: true },
+      { id: "f2", name: "林美芬", alias: "美芬", phone: "0922000222", address: "高雄市美濃區永安路", lat: 22.9008, lng: 120.5409, tags: ["假日佳"], cooldownDays: 7, lastVisitedAt: null, enabled: true },
+      { id: "f3", name: "張志明", alias: "志明", phone: "0933000333", address: "高雄市杉林區大林里", lat: 22.9685, lng: 120.5315, tags: ["順路"], cooldownDays: 7, lastVisitedAt: null, enabled: true },
+      { id: "f4", name: "黃大衛", alias: "大衛", phone: "0944000444", address: "高雄市左營區高鐵路", lat: 22.6873, lng: 120.3075, tags: ["咖啡"], cooldownDays: 7, lastVisitedAt: null, enabled: true },
+      { id: "f5", name: "吳淑貞", alias: "淑貞", phone: "0955000555", address: "高雄市鳳山區三多一路", lat: 22.6238, lng: 120.3422, tags: ["聊天"], cooldownDays: 7, lastVisitedAt: null, enabled: true },
+      { id: "f6", name: "李國華", alias: "國華", phone: "0966000666", address: "高雄市燕巢區中民路", lat: 22.7932, lng: 120.3622, tags: ["喝茶"], cooldownDays: 7, lastVisitedAt: null, enabled: true }
+    ];
+
+    let friends = JSON.parse(localStorage.getItem(STORAGE_FRIENDS) || "null") || DEFAULT_FRIENDS.slice();
+    let routeCache = JSON.parse(localStorage.getItem(STORAGE_CACHE) || "{}");
+    let currentPos = { lat: 22.9765, lng: 120.5390, label: "杉林區" };
+    let pendingVisitId = null;
+    let editingFriendId = null;
+    let pendingDeleteId = null;
+
+    if (/iPhone|iPad|iPod/i.test(navigator.userAgent)) {
+      document.getElementById("navApp").value = "apple";
+    }
+
+    function saveData() {
+      localStorage.setItem(STORAGE_FRIENDS, JSON.stringify(friends));
+      localStorage.setItem(STORAGE_CACHE, JSON.stringify(routeCache));
+      document.getElementById("cacheInfo").textContent =
+        `快取筆數：${Object.keys(routeCache).length}（有效期 25 分鐘）`;
+    }
+
+    function haversineKm(lat1, lng1, lat2, lng2) {
+      const R = 6371;
+      const toRad = d => d * Math.PI / 180;
+      const dLat = toRad(lat2 - lat1);
+      const dLng = toRad(lng2 - lng1);
+      const a = Math.sin(dLat/2)**2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng/2)**2;
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    function isInCooldown(f) {
+      if (!f.lastVisitedAt) return false;
+      const diffDays = (Date.now() - new Date(f.lastVisitedAt).getTime()) / (1000 * 60 * 60 * 24);
+      return diffDays < (f.cooldownDays || 7);
+    }
+
+    function gridKey(lat, lng, fid) {
+      return `${lat.toFixed(2)}_${lng.toFixed(2)}__${fid}`;
+    }
+
+    async function fetchOsrmRoute(f) {
+      const key = gridKey(currentPos.lat, currentPos.lng, f.id);
+      const cached = routeCache[key];
+      if (cached && (Date.now() - cached.fetchedAt) < CACHE_TTL_MS) {
+        return { distanceKm: cached.distanceKm, durationMin: cached.durationMin, estimated: false };
+      }
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 3500);
+      try {
+        const url = `https://router.project-osrm.org/route/v1/driving/${currentPos.lng},${currentPos.lat};${f.lng},${f.lat}?overview=false`;
+        const res = await fetch(url, { signal: controller.signal });
+        clearTimeout(timer);
+        if (!res.ok) throw new Error("OSRM failed");
+        const data = await res.json();
+        const r = data.routes[0];
+        const out = {
+          distanceKm: r.distance / 1000,
+          durationMin: Math.max(1, Math.round(r.duration / 60)),
+          fetchedAt: Date.now()
+        };
+        routeCache[key] = out;
+        saveData();
+        return { distanceKm: out.distanceKm, durationMin: out.durationMin, estimated: false };
+      } catch {
+        clearTimeout(timer);
+        const estKm = haversineKm(currentPos.lat, currentPos.lng, f.lat, f.lng) * 1.35;
+        return { distanceKm: estKm, durationMin: Math.max(1, Math.round((estKm / 40) * 60)), estimated: true };
+      }
+    }
+
+    async function renderRadar() {
+      const listEl = document.getElementById("radarList");
+      document.getElementById("gpsStatus").textContent =
+        `目前座標：${currentPos.lat.toFixed(4)}, ${currentPos.lng.toFixed(4)}（${currentPos.label}）`;
+
+      const candidates = friends
+        .filter(f => f.enabled !== false)
+        .map(f => ({
+          ...f,
+          straightKm: haversineKm(currentPos.lat, currentPos.lng, f.lat, f.lng),
+          cooling: isInCooldown(f)
+        }))
+        .sort((a, b) => (a.cooling - b.cooling) || (a.straightKm - b.straightKm))
+        .slice(0, 10);
+
+      const useOsrm = document.getElementById("useOsrm").checked;
+      const enriched = await Promise.all(candidates.map(async f => {
+        if (useOsrm) {
+          const r = await fetchOsrmRoute(f);
+          return { ...f, ...r };
+        }
+        const estKm = f.straightKm * 1.35;
+        return { ...f, distanceKm: estKm, durationMin: Math.max(1, Math.round((estKm / 40) * 60)), estimated: true };
+      }));
+
+      enriched.sort((a, b) => (a.cooling - b.cooling) || (a.durationMin - b.durationMin) || (a.distanceKm - b.distanceKm));
+      const top5 = enriched.slice(0, 5);
+
+      listEl.innerHTML = top5.map((f, idx) => `
+        <div class="radar-card">
+          <div class="rank ${idx === 0 ? "rank-1" : ""}">${idx + 1}</div>
+          <div class="info">
+            <div class="alias">${escapeHtml(f.alias || f.name)}</div>
+            <div class="metrics">${f.durationMin}分 · ${f.distanceKm.toFixed(1)}km${f.estimated ? "*" : ""}</div>
+            ${f.cooling ? `<span class="badge-cool">冷卻中</span>` : ""}
+          </div>
+          <div class="actions">
+            <button class="btn btn-sm btn-nav" onclick="openNav('${f.id}')">導航</button>
+            ${f.phone ? `<a class="btn btn-sm btn-call" href="tel:${escapeHtml(f.phone)}" style="text-decoration:none;">撥號</a>` : ""}
+          </div>
+        </div>
+      `).join("");
+
+      renderFriendTable();
+      saveData();
+    }
+
+    function openNav(fid) {
+      const f = friends.find(x => x.id === fid);
+      if (!f) return;
+      const mode = document.getElementById("navApp").value;
+      const url = mode === "apple"
+        ? `maps://?daddr=${f.lat},${f.lng}&dirflg=d`
+        : `https://www.google.com/maps/dir/?api=1&destination=${f.lat},${f.lng}&travelmode=driving`;
+      window.open(url, "_blank");
+
+      pendingVisitId = f.id;
+      document.getElementById("toastText").textContent = `剛跟 ${f.alias || f.name} 碰面了嗎？`;
+      document.getElementById("visitToast").classList.remove("hidden");
+    }
+
+    document.getElementById("btnMarkVisited").onclick = () => {
+      if (!pendingVisitId) return;
+      const f = friends.find(x => x.id === pendingVisitId);
+      if (f) f.lastVisitedAt = new Date().toISOString();
+      hideToast();
+      renderRadar();
+    };
+
+    function hideToast() {
+      document.getElementById("visitToast").classList.add("hidden");
+    }
+
+    function refreshGPS() {
+      if (!navigator.geolocation) {
+        alert("此瀏覽器不支援 GPS 定位");
+        return;
+      }
+      navigator.geolocation.getCurrentPosition(pos => {
+        currentPos = { lat: pos.coords.latitude, lng: pos.coords.longitude, label: "手機 GPS" };
+        document.querySelectorAll(".sim-chip").forEach(c => c.classList.remove("active"));
+        renderRadar();
+      }, err => {
+        alert("無法取得 GPS：" + err.message);
+      }, { enableHighAccuracy: true, timeout: 8000 });
+    }
+
+    document.querySelectorAll(".sim-chip").forEach(chip => {
+      chip.onclick = () => {
+        document.querySelectorAll(".sim-chip").forEach(c => c.classList.remove("active"));
+        chip.classList.add("active");
+        currentPos = {
+          lat: parseFloat(chip.dataset.lat),
+          lng: parseFloat(chip.dataset.lng),
+          label: chip.textContent.replace("模擬：", "")
+        };
+        renderRadar();
+      };
+    });
+
+    document.getElementById("useOsrm").onchange = () => renderRadar();
+
+    function togglePanel() {
+      const body = document.getElementById("panelBody");
+      const hidden = body.classList.toggle("hidden");
+      document.getElementById("panelArrow").textContent = hidden ? "▼" : "▲";
+    }
+
+    function clearCache() {
+      routeCache = {};
+      saveData();
+      renderRadar();
+    }
+
+    // ===== 匯出 / 匯入 JSON 備份 =====
+    function exportFriendsJson() {
+      const payload = {
+        exportedAt: new Date().toISOString(),
+        friends
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `friends-radar-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      setLocMsg("已匯出親友據點 JSON 備份！");
+    }
+
+    function importFriendsJson(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(reader.result);
+          const incoming = Array.isArray(parsed) ? parsed : (Array.isArray(parsed.friends) ? parsed.friends : null);
+          if (!incoming) return setLocMsg("JSON 格式不符", true);
+          const map = new Map(friends.map(f => [f.id, f]));
+          incoming.forEach(item => {
+            if (!item || !item.name || isNaN(Number(item.lat)) || isNaN(Number(item.lng))) return;
+            const id = item.id || ("f_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6));
+            map.set(id, {
+              id,
+              name: String(item.name).trim(),
+              alias: String(item.alias || item.name).trim(),
+              phone: String(item.phone || "").trim(),
+              address: String(item.address || "").trim(),
+              lat: Number(item.lat),
+              lng: Number(item.lng),
+              tags: Array.isArray(item.tags) ? item.tags : [],
+              cooldownDays: Number(item.cooldownDays || 7),
+              lastVisitedAt: item.lastVisitedAt || null,
+              enabled: item.enabled !== false
+            });
+          });
+          friends = Array.from(map.values());
+          renderRadar();
+          setLocMsg(`已匯入並合併 ${incoming.length} 筆資料！`);
+        } catch {
+          setLocMsg("JSON 解析失敗", true);
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = "";
+    }
+
+    // ===== 新增 / 編輯親友據點 =====
+    function setLocMsg(msg, isErr = false) {
+      const el = document.getElementById("locMsg");
+      el.textContent = msg;
+      el.style.color = isErr ? "#f87171" : "#38bdf8";
+    }
+
+    function startEditFriend(id) {
+      const f = friends.find(x => x.id === id);
+      if (!f) return;
+      editingFriendId = f.id;
+      document.getElementById("formTitle").textContent = `✏️ 編輯親友據點：${f.alias || f.name}`;
+      document.getElementById("saveFriendBtn").textContent = "更新親友據點";
+      document.getElementById("cancelEditBtn").classList.remove("hidden");
+
+      document.getElementById("fName").value = f.name || "";
+      document.getElementById("fAlias").value = f.alias || "";
+      document.getElementById("fPhone").value = f.phone || "";
+      document.getElementById("fTags").value = (f.tags || []).join(",");
+      document.getElementById("fAddress").value = f.address || "";
+      document.getElementById("fLat").value = f.lat ?? "";
+      document.getElementById("fLng").value = f.lng ?? "";
+
+      const body = document.getElementById("panelBody");
+      if (body.classList.contains("hidden")) togglePanel();
+      syncMarkerIfMapOpen();
+      setLocMsg("已載入資料，修改後請按「更新親友據點」。");
+      document.getElementById("formTitle").scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+
+    function cancelEdit() {
+      editingFriendId = null;
+      document.getElementById("formTitle").textContent = "➕ 新增親友據點";
+      document.getElementById("saveFriendBtn").textContent = "儲存新增親友據點";
+      document.getElementById("cancelEditBtn").classList.add("hidden");
+      ["fName","fAlias","fPhone","fAddress","fLat","fLng","fTags"].forEach(id => document.getElementById(id).value = "");
+      setLocMsg("已取消編輯。");
+    }
+
+    function saveFriendForm() {
+      const name = document.getElementById("fName").value.trim();
+      const alias = document.getElementById("fAlias").value.trim() || name;
+      const phone = document.getElementById("fPhone").value.trim();
+      const address = document.getElementById("fAddress").value.trim();
+      const lat = parseFloat(document.getElementById("fLat").value);
+      const lng = parseFloat(document.getElementById("fLng").value);
+      const tags = document.getElementById("fTags").value.split(",").map(s => s.trim()).filter(Boolean);
+
+      if (!name || isNaN(lat) || isNaN(lng)) {
+        setLocMsg("請至少填寫姓名與有效的經緯度", true);
+        return;
+      }
+
+      if (editingFriendId) {
+        const idx = friends.findIndex(x => x.id === editingFriendId);
+        if (idx !== -1) {
+          friends[idx] = { ...friends[idx], name, alias, phone, address, lat, lng, tags };
+        }
+        cancelEdit();
+        setLocMsg("已更新親友據點！");
+      } else {
+        friends.push({
+          id: "f_" + Date.now(),
+          name, alias, phone, address, lat, lng, tags,
+          cooldownDays: 7, lastVisitedAt: null, enabled: true
+        });
+        ["fName","fAlias","fPhone","fAddress","fLat","fLng","fTags"].forEach(id => document.getElementById(id).value = "");
+        setLocMsg("已新增親友據點！");
+      }
+      renderRadar();
+    }
+
+    // ===== 刪除二次確認 =====
+    function requestDeleteFriend(id) {
+      const f = friends.find(x => x.id === id);
+      if (!f) return;
+      pendingDeleteId = id;
+      document.getElementById("deleteModalDesc").textContent =
+        `確定要刪除「${f.alias || f.name}」（${f.address || `${f.lat.toFixed(4)}, ${f.lng.toFixed(4)}`}）嗎？刪除後無法復原。`;
+      document.getElementById("deleteModal").classList.remove("hidden");
+    }
+
+    function closeDeleteModal() {
+      pendingDeleteId = null;
+      document.getElementById("deleteModal").classList.add("hidden");
+    }
+
+    document.getElementById("confirmDeleteBtn").onclick = () => {
+      if (!pendingDeleteId) return;
+      friends = friends.filter(f => f.id !== pendingDeleteId);
+      if (editingFriendId === pendingDeleteId) cancelEdit();
+      closeDeleteModal();
+      renderRadar();
+      setLocMsg("已刪除親友據點。");
+    };
+
+    // ===== 地址 / EXIF / 地圖點選 =====
+    async function geocodeAddress() {
+      const addr = document.getElementById("fAddress").value.trim();
+      if (!addr) return setLocMsg("請先輸入地址", true);
+      setLocMsg("正在將地址轉為座標...");
+      try {
+        const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(addr)}`);
+        const data = await res.json();
+        if (!data.length) return setLocMsg("找不到對應座標，請試著補上縣市路名或改用地圖點選", true);
+        document.getElementById("fLat").value = parseFloat(data[0].lat).toFixed(6);
+        document.getElementById("fLng").value = parseFloat(data[0].lon).toFixed(6);
+        setLocMsg("已成功帶入經緯度！");
+        syncMarkerIfMapOpen();
+      } catch {
+        setLocMsg("查詢失敗，請檢查網路連線", true);
+      }
+    }
+
+    async function reverseGeocode(lat, lng) {
+      try {
+        const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&accept-language=zh-TW&lat=${lat}&lon=${lng}`);
+        const data = await res.json();
+        if (data && data.display_name) {
+          document.getElementById("fAddress").value = data.display_name;
+          return true;
+        }
+      } catch {}
+      return false;
+    }
+
+    async function reverseGeocodeInput() {
+      const lat = parseFloat(document.getElementById("fLat").value);
+      const lng = parseFloat(document.getElementById("fLng").value);
+      if (isNaN(lat) || isNaN(lng)) return setLocMsg("請先輸入有效經緯度", true);
+      setLocMsg("正在反查地址...");
+      const ok = await reverseGeocode(lat, lng);
+      setLocMsg(ok ? "已反查並帶入地址！" : "無法取得地址，請手動填寫", !ok);
+      syncMarkerIfMapOpen();
+    }
+
+    async function handlePhotoExif(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      setLocMsg("正在讀取照片 EXIF GPS...");
+      try {
+        const gps = await exifr.gps(file);
+        if (!gps || gps.latitude == null || gps.longitude == null) {
+          setLocMsg("這張照片不含 GPS 資訊（LINE/社群轉傳常會被清除），請改用原始照片或地圖點選", true);
+          return;
+        }
+        document.getElementById("fLat").value = gps.latitude.toFixed(6);
+        document.getElementById("fLng").value = gps.longitude.toFixed(6);
+        setLocMsg("已讀取照片座標，正在反查地址...");
+        const ok = await reverseGeocode(gps.latitude, gps.longitude);
+        setLocMsg(ok ? "照片定位完成，已填入座標與地址！" : "已填入照片座標（地址反查失敗，可手動補填）");
+        syncMarkerIfMapOpen();
+      } catch {
+        setLocMsg("解析照片失敗，請換一張 JPG/HEIC 原圖", true);
+      }
+      e.target.value = "";
+    }
+
+    let pickMap = null;
+    let pickMarker = null;
+
+    function togglePickMap() {
+      const wrap = document.getElementById("pickMapWrap");
+      wrap.classList.toggle("hidden");
+      if (!wrap.classList.contains("hidden")) {
+        if (!pickMap) {
+          const lat = parseFloat(document.getElementById("fLat").value) || currentPos.lat;
+          const lng = parseFloat(document.getElementById("fLng").value) || currentPos.lng;
+          pickMap = L.map("pickMap").setView([lat, lng], 13);
+          L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+            attribution: "© OpenStreetMap"
+          }).addTo(pickMap);
+          pickMarker = L.marker([lat, lng], { draggable: true }).addTo(pickMap);
+
+          const onSelect = async (la, ln) => {
+            document.getElementById("fLat").value = la.toFixed(6);
+            document.getElementById("fLng").value = ln.toFixed(6);
+            setLocMsg("已選取座標，正在反查地址...");
+            await reverseGeocode(la, ln);
+            setLocMsg("已從地圖帶入座標與地址！");
+          };
+
+          pickMap.on("click", ev => {
+            pickMarker.setLatLng(ev.latlng);
+            onSelect(ev.latlng.lat, ev.latlng.lng);
+          });
+          pickMarker.on("dragend", () => {
+            const p = pickMarker.getLatLng();
+            onSelect(p.lat, p.lng);
+          });
+        }
+        setTimeout(() => pickMap.invalidateSize(), 150);
+      }
+    }
+
+    function syncMarkerIfMapOpen() {
+      if (!pickMap || !pickMarker) return;
+      const lat = parseFloat(document.getElementById("fLat").value);
+      const lng = parseFloat(document.getElementById("fLng").value);
+      if (!isNaN(lat) && !isNaN(lng)) {
+        pickMarker.setLatLng([lat, lng]);
+        pickMap.setView([lat, lng], 14);
+      }
+    }
+
+    function renderFriendTable() {
+      const tbody = document.getElementById("friendTableBody");
+      tbody.innerHTML = friends.map(f => `
+        <tr>
+          <td>${escapeHtml(f.alias || f.name)}</td>
+          <td>${escapeHtml(f.address || "-")}</td>
+          <td>${Number(f.lat).toFixed(4)}, ${Number(f.lng).toFixed(4)}</td>
+          <td>
+            <div class="row-actions">
+              <button class="btn btn-sm btn-edit" onclick="startEditFriend('${f.id}')">編輯</button>
+              <button class="btn btn-sm btn-danger" onclick="requestDeleteFriend('${f.id}')">刪除</button>
+            </div>
+          </td>
+        </tr>
+      `).join("");
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, m => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[m]));
+    }
+
+    renderRadar();
+  </script>
+</body>
+</html>
