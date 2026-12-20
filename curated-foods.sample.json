@@ -23,9 +23,7 @@
         "review_bonus": 7,
         "badge_bonus": 5
       },
-      "badges": {
-        "michelin": "必比登推介"
-      },
+      "badges": { "michelin": "必比登推介" },
       "facilities": {
         "parking": "華山市場周邊收費停車場，步行約3-5分",
         "parking_easy": false,
@@ -34,12 +32,8 @@
       },
       "hours": {
         "regular": "05:30-12:30",
-        "meal_slots": [
-          "05:30-12:30"
-        ],
-        "closed_days": [
-          "週一"
-        ]
+        "meal_slots": ["05:30-12:30"],
+        "closed_days": ["週一"]
       },
       "openTime": "05:30",
       "closeTime": "12:30",
@@ -67,9 +61,7 @@
         "review_bonus": 6,
         "badge_bonus": 5
       },
-      "badges": {
-        "michelin": "必比登推介"
-      },
+      "badges": { "michelin": "必比登推介" },
       "facilities": {
         "parking": "路邊停車格與特約/收費停車場",
         "parking_easy": true,
@@ -78,12 +70,8 @@
       },
       "hours": {
         "regular": "09:30-20:00",
-        "meal_slots": [
-          "09:30-20:00"
-        ],
-        "closed_days": [
-          "週一"
-        ]
+        "meal_slots": ["09:30-20:00"],
+        "closed_days": ["週一"]
       },
       "openTime": "09:30",
       "closeTime": "20:00",
@@ -111,9 +99,7 @@
         "review_bonus": 5,
         "badge_bonus": 5
       },
-      "badges": {
-        "michelin": "在地必吃"
-      },
+      "badges": { "michelin": "在地必吃" },
       "facilities": {
         "parking": "附近公有停車場步行3分",
         "parking_easy": true,
@@ -122,12 +108,8 @@
       },
       "hours": {
         "regular": "09:00-18:00",
-        "meal_slots": [
-          "09:00-18:00"
-        ],
-        "closed_days": [
-          "週二"
-        ]
+        "meal_slots": ["09:00-18:00"],
+        "closed_days": ["週二"]
       },
       "openTime": "09:00",
       "closeTime": "18:00",
@@ -155,9 +137,7 @@
         "review_bonus": 5,
         "badge_bonus": 4
       },
-      "badges": {
-        "michelin": "在地老字號"
-      },
+      "badges": { "michelin": "在地老字號" },
       "facilities": {
         "parking": "信義街周邊路邊停車較難",
         "parking_easy": false,
@@ -166,13 +146,8 @@
       },
       "hours": {
         "regular": "09:30-20:00",
-        "meal_slots": [
-          "09:30-14:00",
-          "17:00-20:00"
-        ],
-        "closed_days": [
-          "週三"
-        ]
+        "meal_slots": ["09:30-14:00", "17:00-20:00"],
+        "closed_days": ["週三"]
       },
       "openTime": "09:30",
       "closeTime": "20:00",
