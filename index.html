@@ -59,6 +59,7 @@
       color: #fff; background: #334155; white-space: nowrap; text-align: center;
     }
     .btn:active { opacity: 0.82; }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
     .btn-primary { background: #0284c7; }
     .btn-food { background: #d97706; color: #fff; }
     .btn-nav { background: var(--nav-bg); }
@@ -69,6 +70,20 @@
 
     .hidden { display: none !important; }
     .hint { font-size: 14px; color: var(--muted); line-height: 1.45; }
+    .status-msg {
+      margin-top: 8px; padding: 8px 11px; border-radius: 9px;
+      font-size: 14px; font-weight: 700; line-height: 1.4;
+      background: rgba(56, 189, 248, 0.12); color: #bae6fd; border: 1px solid rgba(56, 189, 248, 0.35);
+    }
+    .status-msg.warn {
+      background: rgba(245, 158, 11, 0.15); color: #fde68a; border-color: rgba(245, 158, 11, 0.45);
+    }
+    .status-msg.err {
+      background: rgba(220, 38, 38, 0.16); color: #fca5a5; border-color: rgba(220, 38, 38, 0.45);
+    }
+    .status-msg.ok {
+      background: rgba(34, 197, 94, 0.15); color: #bbf7d0; border-color: rgba(34, 197, 94, 0.45);
+    }
 
     /* 備份提醒橫幅 */
     .backup-banner {
@@ -156,7 +171,7 @@
     .full { grid-column: 1 / -1; }
     label.fl { display: block; font-size: 14px; color: var(--muted); margin-bottom: 4px; font-weight: 700; }
 
-    #pickMap { height: 230px; width: 100%; border-radius: 12px; border: 1px solid var(--card-border); margin-top: 8px; }
+    #pickMap { height: 250px; width: 100%; border-radius: 12px; border: 1px solid var(--card-border); margin-top: 8px; }
 
     /* 底部四大導覽列 */
     .bottom-nav {
@@ -300,20 +315,21 @@
       <div class="card" style="border-left-color:var(--food);">
         <div id="addModeQuick">
           <div class="form-grid">
-            <div class="full"><label class="fl">店名（必填）</label><input id="qName" placeholder="例如：阿婆粉圓" /></div>
-            <div class="full"><label class="fl">地點／地址（或點下方地圖帶入）</label><input id="qAddress" placeholder="例如：高雄市旗山區..." /></div>
+            <div class="full"><label class="fl">店名（必填）</label><input id="qName" placeholder="例如：王家燻羊肉" /></div>
+            <div class="full"><label class="fl">地點／地址（若只填店名也會自動嘗試查座標）</label><input id="qAddress" placeholder="例如：719臺南市龍崎區土崎里烏樹林34號" /></div>
           </div>
-          <div style="display:flex; gap:8px; margin-top:10px;">
-            <button class="btn btn-primary btn-sm" id="btnQuickGeocode">📍 查座標</button>
-            <button class="btn btn-food btn-sm" id="btnQuickMapsSearch">🔍 Google 查店</button>
+          <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:10px;">
+            <button class="btn btn-primary btn-sm" id="btnQuickGeocode">📍 查座標／帶地址</button>
+            <button class="btn btn-food btn-sm" id="btnQuickMapsSearch">🔍 開 Google 複製地址</button>
           </div>
+          <div class="hint" style="margin-top:6px;">提示：因瀏覽器限制，無法直接讀取 Google Maps 網頁內容；點「開 Google 複製地址」後，複製地址回來貼上即可。</div>
         </div>
 
         <div id="addModePaste" class="hidden">
-          <label class="fl">貼上 Google Maps 分享文字、網址或座標</label>
-          <textarea id="pasteRaw" rows="4" placeholder="例如：老街豆花 4.8★ 高雄市旗山區中山路 0912345678 22.8855, 120.4824"></textarea>
+          <label class="fl">貼上 Google Maps 分享文字、地址、網址或座標</label>
+          <textarea id="pasteRaw" rows="4" placeholder="例如：王家燻羊肉 719臺南市龍崎區土崎里烏樹林34號 06-594-1234"></textarea>
           <div style="display:flex; gap:8px; margin-top:8px;">
-            <button class="btn btn-food btn-sm" id="btnParsePaste">解析並預覽</button>
+            <button class="btn btn-food btn-sm" id="btnParsePaste">解析並自動查座標</button>
             <button class="btn btn-sm" id="btnReadClipboard">讀取剪貼簿</button>
           </div>
           <div class="hint" id="pastePreview" style="margin-top:8px; color:#fde68a;"></div>
@@ -349,10 +365,11 @@
           </div>
         </div>
 
-        <div class="form-grid" style="margin-top:10px;">
-          <div class="full"><label class="fl">地址</label><input id="fAddress" placeholder="地址（選填，可由地圖/EXIF帶入）" /></div>
-          <div><label class="fl">緯度 (-90~90)</label><input id="fLat" type="number" step="any" /></div>
-          <div><label class="fl">經度 (-180~180)</label><input id="fLng" type="number" step="any" /></div>
+        <!-- 共用：地址與座標區（三種新增模式都會顯示，避免查完座標看不見） -->
+        <div class="form-grid" style="margin-top:10px; padding-top:10px; border-top:1px dashed var(--card-border);">
+          <div class="full"><label class="fl">已帶入地址</label><input id="fAddress" placeholder="地址（查座標成功後自動同步顯示）" /></div>
+          <div><label class="fl">緯度 (Lat, -90~90)</label><input id="fLat" type="number" step="any" placeholder="查無可拖曳地圖" /></div>
+          <div><label class="fl">經度 (Lng, -180~180)</label><input id="fLng" type="number" step="any" placeholder="查無可拖曳地圖" /></div>
         </div>
 
         <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:10px;">
@@ -363,8 +380,12 @@
           </label>
         </div>
 
-        <div id="pickMapWrap" class="hidden"><div id="pickMap"></div></div>
-        <div class="hint" id="addMsg" style="margin-top:8px;"></div>
+        <div id="pickMapWrap" class="hidden">
+          <div class="hint" style="margin-top:6px;">拖曳藍色標記或點擊地圖，即可精準微調位置並反查地址：</div>
+          <div id="pickMap"></div>
+        </div>
+
+        <div id="addMsg" class="status-msg hidden"></div>
 
         <div style="display:flex; gap:8px; margin-top:12px;">
           <button class="btn btn-nav" style="flex:1;" id="btnSaveSpot">儲存到口袋</button>
@@ -469,6 +490,13 @@
       localStorage.setItem(KEYS.cache, JSON.stringify(routeCache));
       localStorage.setItem(KEYS.snooze, JSON.stringify(snoozeMap));
       localStorage.setItem(KEYS.meta, JSON.stringify(meta));
+    }
+
+    function showAddMsg(text, type = "info") {
+      const el = document.getElementById("addMsg");
+      el.textContent = text;
+      el.className = "status-msg " + (type === "info" ? "" : type);
+      el.classList.remove("hidden");
     }
 
     function validCoords(lat, lng) {
@@ -780,23 +808,38 @@
       const coord = raw.match(/@(-?\d{1,2}\.\d+),(-?\d{1,3}\.\d+)/) || raw.match(/(-?\d{1,2}\.\d{3,})[,\s]+(-?\d{1,3}\.\d{3,})/);
       const rating = parseRating(raw);
       const phone = raw.match(/09\d{2}[-\s]?\d{3}[-\s]?\d{3}|0\d[-\s]?\d{6,8}/)?.[0]?.replace(/[-\s]/g, "") || "";
-      const addr = raw.match(/([^\s，,]+(?:縣|市)[^\s，,]+(?:區|鄉|鎮|市)[^\s，,]*)/)?.[1]?.trim() || "";
-      const name = raw.replace(/https?:\/\/\S+/g, "").replace(coord ? coord[0] : "", "").replace(addr, "").split(/[\n｜|]/)[0].trim().slice(0, 24);
+      const addr = raw.match(/(?:\d{3,6})?([^\s，,]+(?:縣|市)[^\s，,]+(?:區|鄉|鎮|市)[^\s，,]*)/)?.[0]?.trim() || "";
+      const name = raw.replace(/https?:\/\/\S+/g, "").replace(coord ? coord[0] : "", "").replace(addr, "").replace(phone, "").split(/[\n｜|]/)[0].trim().slice(0, 24);
       return { name, lat: coord ? +coord[1] : null, lng: coord ? +coord[2] : null, rating, phone, addr };
     }
 
-    document.getElementById("btnParsePaste").onclick = () => {
+    document.getElementById("btnParsePaste").onclick = async () => {
       const raw = document.getElementById("pasteRaw").value.trim();
       if (!raw) return;
       const p = parsePasteText(raw);
-      if (p.name) { document.getElementById("fName").value = p.name; document.getElementById("fAlias").value = p.name.slice(0, 8); }
-      if (p.addr) document.getElementById("fAddress").value = p.addr;
+      if (p.name) {
+        document.getElementById("fName").value = p.name;
+        document.getElementById("fAlias").value = p.name.slice(0, 8);
+        document.getElementById("qName").value = p.name;
+      }
+      if (p.addr) {
+        document.getElementById("fAddress").value = p.addr;
+        document.getElementById("qAddress").value = p.addr;
+      }
       if (p.phone) document.getElementById("fPhone").value = p.phone;
       if (p.rating !== null) document.getElementById("fRating").value = p.rating;
-      if (p.lat !== null && p.lng !== null) { document.getElementById("fLat").value = p.lat; document.getElementById("fLng").value = p.lng; }
+      if (p.lat !== null && p.lng !== null) {
+        document.getElementById("fLat").value = p.lat.toFixed(6);
+        document.getElementById("fLng").value = p.lng.toFixed(6);
+        ensureMapOpen(p.lat, p.lng);
+        showAddMsg("已從貼上文字直接抓到座標！", "ok");
+      } else {
+        document.getElementById("pastePreview").textContent =
+          `辨識：店名=${p.name || "未辨識"} · 地址=${p.addr || "未辨識"} · 正在嘗試自動查座標...`;
+        await geocodeWithFallback(p.addr, p.name);
+      }
       document.getElementById("pastePreview").textContent =
-        `辨識結果：店名=${p.name || "未辨識"} · 評分=${p.rating ?? "未評分"} · 座標=${p.lat !== null ? `${p.lat}, ${p.lng}` : "未辨識"}`;
-      syncPickMap();
+        `辨識：店名=${p.name || "未辨識"} · 評分=${p.rating ?? "未評分"} · 地址=${p.addr || "未辨識"}`;
     };
 
     document.getElementById("btnReadClipboard").onclick = async () => {
@@ -806,29 +849,139 @@
       } catch { alert("請手動長按貼上"); }
     };
 
-    async function geocodeToFields(addr) {
-      if (!addr) return;
-      document.getElementById("addMsg").textContent = "查詢座標中...";
+    // ===== 強化版：自動降級查詢座標＋自動展開地圖 micro-adjust =====
+    function buildAddressCandidates(rawAddr, rawName) {
+      const list = [];
+      const clean = String(rawAddr || "")
+        .replace(/^\d{3,6}\s*/, "") // 移除郵遞區號（如 719）
+        .replace(/臺/g, "台")
+        .trim();
+
+      if (clean) {
+        list.push({ q: clean, label: "完整地址" });
+        // 去除門牌號碼（例如 34號 / 34之1號）
+        const noNum = clean.replace(/\d+(?:之\d+)?號.*$/, "").trim();
+        if (noNum && noNum !== clean) list.push({ q: noNum, label: "聚落/路段" });
+        // 取出 縣市＋鄉鎮＋里
+        const mRi = clean.match(/(.+?[縣市].+?[區鄉鎮市])(.+?[里村])?/);
+        if (mRi) {
+          if (mRi[2]) list.push({ q: mRi[1] + mRi[2], label: "村里中心" });
+          list.push({ q: mRi[1], label: "鄉鎮中心" });
+        }
+      }
+      if (rawName && String(rawName).trim()) {
+        list.push({ q: String(rawName).trim(), label: "店名搜尋" });
+      }
+      // 去重複
+      const seen = new Set();
+      return list.filter(item => {
+        if (!item.q || seen.has(item.q)) return false;
+        seen.add(item.q);
+        return true;
+      });
+    }
+
+    async function queryNominatim(q) {
+      const r = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=tw&accept-language=zh-TW&q=${encodeURIComponent(q)}`);
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      const d = await r.json();
+      return d && d.length ? d[0] : null;
+    }
+
+    async function reverseGeocodeFill(lat, lng) {
       try {
-        const r = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(addr)}`);
+        const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&accept-language=zh-TW&lat=${lat}&lon=${lng}`);
+        if (!r.ok) return;
         const d = await r.json();
-        if (!d.length) return (document.getElementById("addMsg").textContent = "查無座標，請改用地圖點選");
-        document.getElementById("fLat").value = (+d[0].lat).toFixed(6);
-        document.getElementById("fLng").value = (+d[0].lon).toFixed(6);
-        document.getElementById("addMsg").textContent = "已帶入座標";
-        syncPickMap();
-      } catch { document.getElementById("addMsg").textContent = "查詢失敗"; }
+        if (d && d.display_name && !document.getElementById("fAddress").value.trim()) {
+          document.getElementById("fAddress").value = d.display_name;
+          document.getElementById("qAddress").value = d.display_name;
+        }
+      } catch {}
+    }
+
+    function ensureMapOpen(lat, lng) {
+      const wrap = document.getElementById("pickMapWrap");
+      if (wrap.classList.contains("hidden")) wrap.classList.remove("hidden");
+      const la = validCoords(lat, lng) ? lat : pos.lat;
+      const ln = validCoords(lat, lng) ? lng : pos.lng;
+      if (!pickMap) {
+        pickMap = L.map("pickMap").setView([la, ln], 15);
+        L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png").addTo(pickMap);
+        pickMarker = L.marker([la, ln], { draggable: true }).addTo(pickMap);
+        const setPt = (plat, plng) => {
+          document.getElementById("fLat").value = plat.toFixed(6);
+          document.getElementById("fLng").value = plng.toFixed(6);
+          showAddMsg(`已選取座標：${plat.toFixed(6)}, ${plng.toFixed(6)}（可繼續拖曳微調）`, "ok");
+        };
+        pickMap.on("click", ev => { pickMarker.setLatLng(ev.latlng); setPt(ev.latlng.lat, ev.latlng.lng); reverseGeocodeFill(ev.latlng.lat, ev.latlng.lng); });
+        pickMarker.on("dragend", () => { const p = pickMarker.getLatLng(); setPt(p.lat, p.lng); reverseGeocodeFill(p.lat, p.lng); });
+      } else {
+        pickMarker.setLatLng([la, ln]);
+        pickMap.setView([la, ln], 15);
+      }
+      setTimeout(() => pickMap.invalidateSize(), 150);
+    }
+
+    async function geocodeWithFallback(rawAddr, rawName) {
+      const btnQ = document.getElementById("btnQuickGeocode");
+      const btnG = document.getElementById("btnGeocode");
+      btnQ.disabled = btnG.disabled = true;
+      showAddMsg("正在查詢座標（若偏鄉門牌無資料將自動降級）...", "info");
+
+      const candidates = buildAddressCandidates(rawAddr, rawName);
+      if (!candidates.length) {
+        btnQ.disabled = btnG.disabled = false;
+        showAddMsg("請先輸入地址或店名", "warn");
+        return;
+      }
+
+      try {
+        for (const c of candidates) {
+          const hit = await queryNominatim(c.q);
+          if (hit) {
+            const lat = +hit.lat, lng = +hit.lon;
+            document.getElementById("fLat").value = lat.toFixed(6);
+            document.getElementById("fLng").value = lng.toFixed(6);
+            if (!document.getElementById("fAddress").value.trim() && hit.display_name) {
+              document.getElementById("fAddress").value = hit.display_name;
+              document.getElementById("qAddress").value = hit.display_name;
+            }
+            ensureMapOpen(lat, lng);
+            if (c.label === "完整地址") {
+              showAddMsg(`✅ 精準命中「${c.q}」！已填入座標 ${lat.toFixed(5)}, ${lng.toFixed(5)}`, "ok");
+            } else {
+              showAddMsg(`⚠️ 查無完整門牌，已改用「${c.label}：${c.q}」定位！請在下方地圖拖曳紅針微調到門口。`, "warn");
+            }
+            btnQ.disabled = btnG.disabled = false;
+            return;
+          }
+        }
+        ensureMapOpen(pos.lat, pos.lng);
+        showAddMsg("⚠️ 免費圖資查無此門牌或店名，已為你展開地圖，請手動點選或拖曳標記定位。", "warn");
+      } catch (err) {
+        showAddMsg(`查詢失敗（${err.message || "網路或限流"}），請稍後重試或改用地圖點選。`, "err");
+      } finally {
+        btnQ.disabled = btnG.disabled = false;
+      }
     }
 
     document.getElementById("btnQuickGeocode").onclick = () => {
       const a = document.getElementById("qAddress").value.trim();
-      document.getElementById("fAddress").value = a;
-      geocodeToFields(a);
+      const n = document.getElementById("qName").value.trim();
+      if (a) document.getElementById("fAddress").value = a;
+      if (n && !document.getElementById("fName").value.trim()) document.getElementById("fName").value = n;
+      geocodeWithFallback(a || document.getElementById("fAddress").value.trim(), n);
     };
-    document.getElementById("btnGeocode").onclick = () => geocodeToFields(document.getElementById("fAddress").value.trim());
+
+    document.getElementById("btnGeocode").onclick = () => {
+      const a = document.getElementById("fAddress").value.trim() || document.getElementById("qAddress").value.trim();
+      const n = document.getElementById("fName").value.trim() || document.getElementById("qName").value.trim();
+      geocodeWithFallback(a, n);
+    };
 
     document.getElementById("btnQuickMapsSearch").onclick = () => {
-      const q = document.getElementById("qName").value.trim() || "在地美食";
+      const q = document.getElementById("qName").value.trim() || document.getElementById("qAddress").value.trim() || "在地美食";
       window.open(`https://www.google.com/maps/search/${encodeURIComponent(q)}/@${pos.lat},${pos.lng},14z`, "_blank");
     };
 
@@ -841,7 +994,7 @@
         c.width = img.width * scale; c.height = img.height * scale;
         c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
         pendingPhotoData = c.toDataURL("image/jpeg", 0.72);
-        document.getElementById("addMsg").textContent = "已壓縮美食照片，儲存時一併寫入";
+        showAddMsg("已壓縮美食照片，儲存時一併寫入", "ok");
       };
       img.src = URL.createObjectURL(file);
     };
@@ -853,34 +1006,23 @@
         if (!gps) return alert("照片不含 GPS EXIF");
         document.getElementById("fLat").value = gps.latitude.toFixed(6);
         document.getElementById("fLng").value = gps.longitude.toFixed(6);
-        syncPickMap();
+        ensureMapOpen(gps.latitude, gps.longitude);
+        reverseGeocodeFill(gps.latitude, gps.longitude);
+        showAddMsg("已從照片讀取 GPS 座標並定位地圖！", "ok");
       } catch { alert("EXIF 解析失敗"); }
       e.target.value = "";
     };
 
     document.getElementById("btnToggleMap").onclick = () => {
       const wrap = document.getElementById("pickMapWrap");
-      wrap.classList.toggle("hidden");
-      if (!wrap.classList.contains("hidden")) {
-        if (!pickMap) {
-          pickMap = L.map("pickMap").setView([pos.lat, pos.lng], 13);
-          L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png").addTo(pickMap);
-          pickMarker = L.marker([pos.lat, pos.lng], { draggable: true }).addTo(pickMap);
-          const setPt = (la, ln) => {
-            document.getElementById("fLat").value = la.toFixed(6);
-            document.getElementById("fLng").value = ln.toFixed(6);
-          };
-          pickMap.on("click", ev => { pickMarker.setLatLng(ev.latlng); setPt(ev.latlng.lat, ev.latlng.lng); });
-          pickMarker.on("dragend", () => { const p = pickMarker.getLatLng(); setPt(p.lat, p.lng); });
-        }
-        setTimeout(() => pickMap.invalidateSize(), 120);
+      if (wrap.classList.contains("hidden")) {
+        const la = +document.getElementById("fLat").value;
+        const ln = +document.getElementById("fLng").value;
+        ensureMapOpen(validCoords(la, ln) ? la : pos.lat, validCoords(la, ln) ? ln : pos.lng);
+      } else {
+        wrap.classList.add("hidden");
       }
     };
-
-    function syncPickMap() {
-      const la = +document.getElementById("fLat").value, ln = +document.getElementById("fLng").value;
-      if (pickMap && validCoords(la, ln)) { pickMarker.setLatLng([la, ln]); pickMap.setView([la, ln], 14); }
-    }
 
     function commitSaveSpot(record, forceNew = false) {
       if (editingId) {
@@ -921,19 +1063,19 @@
     function finishSave() {
       pendingPhotoData = "";
       saveAll();
-      document.getElementById("addMsg").textContent = "已儲存！";
+      showAddMsg("✅ 已儲存到口袋清單！", "ok");
       renderRadar();
       renderPocket();
       renderManage();
     }
 
     document.getElementById("btnSaveSpot").onclick = () => {
-      const name = (addMode === "quick" ? document.getElementById("qName").value : document.getElementById("fName").value).trim();
+      const name = (addMode === "quick" ? document.getElementById("qName").value : document.getElementById("fName").value).trim() || document.getElementById("qName").value.trim();
       const address = (addMode === "quick" ? document.getElementById("qAddress").value : document.getElementById("fAddress").value).trim() || document.getElementById("fAddress").value.trim();
       const lat = +document.getElementById("fLat").value;
       const lng = +document.getElementById("fLng").value;
       if (!name) return alert("請填寫店名或名稱");
-      if (!validCoords(lat, lng)) return alert("請輸入有效經緯度（緯度 -90~90，經度 -180~180）");
+      if (!validCoords(lat, lng)) return alert("請先按「查座標／帶地址」或用地圖點選取得有效經緯度");
 
       const record = {
         kind: addMode === "full" ? document.getElementById("fKind").value : "food",
@@ -1069,7 +1211,7 @@
         });
         document.getElementById("btnCancelEdit").classList.remove("hidden");
         document.getElementById("btnSaveSpot").textContent = "更新據點";
-        syncPickMap();
+        ensureMapOpen(s.lat, s.lng);
       }
       if (t.dataset.del) {
         const s = spots.find(x => x.id === t.dataset.del); if (!s) return;
