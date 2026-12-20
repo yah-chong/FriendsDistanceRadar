@@ -100,14 +100,8 @@
       cursor: pointer;
       white-space: nowrap;
     }
-    .mode-tab.active {
-      background: var(--accent);
-      color: #0b0f19;
-    }
-    .mode-tab[data-mode="food"].active {
-      background: var(--food);
-      color: #0b0f19;
-    }
+    .mode-tab.active { background: var(--accent); color: #0b0f19; }
+    .mode-tab[data-mode="food"].active { background: var(--food); color: #0b0f19; }
 
     /* 橫向模擬位置列 */
     .sim-wrap { position: relative; margin-bottom: 10px; }
@@ -127,7 +121,7 @@
     }
     .sim-chip.active { background: var(--accent); color: #0b0f19; border-color: var(--accent); }
 
-    /* 狀態列 + 探索列 */
+    /* 狀態列 */
     .status-bar {
       background: var(--card); border: 1px solid var(--card-border);
       border-radius: 14px; padding: 11px 12px; margin-bottom: 12px;
@@ -160,10 +154,48 @@
     }
 
     /* 一鍵探索附近高分美食 */
-    .explore-bar {
-      display: flex; gap: 8px; margin-bottom: 12px;
-    }
+    .explore-bar { display: flex; gap: 8px; margin-bottom: 12px; }
     .explore-bar .btn { flex: 1; font-size: 15px; padding: 10px 8px; }
+
+    /* 經過 3km 內自動置頂提醒區塊 */
+    .nearby-box {
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.20), rgba(15, 23, 42, 0.95));
+      border: 2px solid var(--gold);
+      border-radius: 16px;
+      padding: 12px;
+      margin-bottom: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+    .nearby-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 16px;
+      font-weight: 900;
+      color: var(--gold);
+    }
+    .nearby-item {
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(250, 204, 21, 0.4);
+      border-radius: 12px;
+      padding: 10px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+    .nearby-info { min-width: 0; flex: 1; }
+    .nearby-title {
+      font-size: 19px; font-weight: 900; color: #fff;
+      display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+    }
+    .nearby-sub {
+      font-size: 14px; color: #fde68a; margin-top: 2px;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .nearby-actions { display: flex; gap: 6px; flex-shrink: 0; }
 
     /* Top 5 卡片 */
     .radar-list { display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px; }
@@ -197,6 +229,7 @@
     .pill-fav { background: #14532d; color: #86efac; }
     .pill-avoid { background: #7f1d1d; color: #fca5a5; }
     .pill-food { background: var(--food-bg); color: #fcd34d; border: 1px solid rgba(245,158,11,0.4); }
+    .pill-near { background: #065f46; color: #a7f3d0; }
 
     .actions { display: flex; gap: 7px; flex-shrink: 0; }
     .card-bottom {
@@ -210,13 +243,8 @@
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: right;
     }
     .food-meta {
-      padding-left: 41px;
-      font-size: 14px;
-      color: #fde68a;
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      align-items: center;
+      padding-left: 41px; font-size: 14px; color: #fde68a;
+      display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
     }
     .food-meta span.hours { color: #94a3b8; font-size: 13px; }
 
@@ -236,6 +264,28 @@
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
     .btn-grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+
+    /* 快速貼上收錄區 */
+    .quick-paste-box {
+      background: #0f172a;
+      border: 1px solid rgba(245, 158, 11, 0.45);
+      border-radius: 12px;
+      padding: 10px;
+      margin-bottom: 12px;
+    }
+    .quick-paste-box textarea {
+      width: 100%;
+      min-height: 68px;
+      padding: 9px 10px;
+      border-radius: 8px;
+      border: 1px solid #334155;
+      background: #151c2c;
+      color: var(--text);
+      font-size: 15px;
+      resize: vertical;
+      margin: 6px 0 8px;
+      font-family: inherit;
+    }
 
     .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     .full { grid-column: 1 / -1; }
@@ -266,7 +316,7 @@
     }
     .manage-actions { display: flex; gap: 6px; flex-shrink: 0; }
 
-    /* 底部順訪／食記回饋提示 */
+    /* 底部回饋提示 */
     .toast {
       position: fixed; left: 12px; right: 12px; bottom: 12px;
       max-width: 536px; margin: 0 auto;
@@ -368,6 +418,15 @@
       <button class="btn btn-sm" style="background:#334155;" onclick="exploreNearbyFood('咖啡 甜點')">☕ 找咖啡甜點</button>
     </div>
 
+    <!-- 經過 3 km 內自動置頂提醒（含 45 分鐘防洗版冷卻） -->
+    <div class="nearby-box hidden" id="nearbyBox">
+      <div class="nearby-head">
+        <span>🚨 就在附近 3 km 內</span>
+        <button class="btn btn-sm" style="padding:4px 9px; font-size:12px;" onclick="clearNearbySnooze()">重設靜音</button>
+      </div>
+      <div id="nearbyList" style="display:flex; flex-direction:column; gap:8px;"></div>
+    </div>
+
     <!-- Top 5 清單 -->
     <div class="radar-list" id="radarList"></div>
 
@@ -386,6 +445,17 @@
             匯入 JSON
             <input type="file" id="importJsonInput" accept="application/json,.json" style="display:none;" onchange="importJson(event)" />
           </label>
+        </div>
+
+        <!-- 快速貼上收錄美食 -->
+        <div class="quick-paste-box">
+          <div style="font-size:15px; font-weight:800; color:#fcd34d;">⚡ 快速貼上收錄美食（支援店名、地址、座標、評分）</div>
+          <textarea id="quickPasteInput" placeholder="貼上 Google Maps 分享文字或座標，例如：&#10;旗山老街豆花 4.8★ 高雄市旗山區中山路 22.8855, 120.4824"></textarea>
+          <div style="display:flex; gap:8px;">
+            <button class="btn btn-sm btn-food" style="flex:1;" onclick="parseQuickPaste()">解析並填入表單</button>
+            <button class="btn btn-sm" onclick="pasteFromClipboard()">貼上剪貼簿</button>
+          </div>
+          <div id="quickPasteMsg" class="hint"></div>
         </div>
 
         <hr style="border:0; border-top:1px solid #263147; margin:12px 0;" />
@@ -540,16 +610,19 @@
     })();
 
     const CACHE_TTL_MS = 25 * 60 * 1000;
+    const NEARBY_RADIUS_KM = 3.0;
+    const NEARBY_SNOOZE_MS = 45 * 60 * 1000;
     const STORAGE_SPOTS = "radar_spots_v3";
     const LEGACY_FRIENDS = "radar_friends_v2";
     const STORAGE_CACHE = "radar_route_cache_v3";
+    const STORAGE_SNOOZE = "radar_nearby_snooze_v1";
 
     const DEFAULT_SPOTS = [
       { id: "f1", kind: "friend", name: "張志明", alias: "志明", phone: "0933000333", address: "高雄市杉林區大林里", lat: 22.9685, lng: 120.5315, tags: ["順路"], cooldownDays: 7, lastVisitedAt: null, enabled: true },
       { id: "f2", kind: "friend", name: "林美芬", alias: "美芬", phone: "0922000222", address: "高雄市美濃區永安路", lat: 22.9008, lng: 120.5409, tags: ["假日佳"], cooldownDays: 7, lastVisitedAt: null, enabled: true },
       { id: "f3", kind: "friend", name: "陳阿榮", alias: "阿榮", phone: "0911000111", address: "高雄市旗山區中山路", lat: 22.8858, lng: 120.4818, tags: ["喝茶"], cooldownDays: 7, lastVisitedAt: null, enabled: true },
       { id: "f4", kind: "friend", name: "李國華", alias: "國華", phone: "0966000666", address: "高雄市燕巢區中民路", lat: 22.7932, lng: 120.3622, tags: ["喝茶"], cooldownDays: 7, lastVisitedAt: null, enabled: true },
-      { id: "m1", kind: "food", name: "旗山老街手工豆花", alias: "老街豆花", phone: "", address: "高雄市旗山區中山路", lat: 22.8855, lng: 120.4824, signature: "薑汁花生豆花", ratingNote: "4.8★ 在地老店", hoursHint: "09:00-18:00", verdict: "favorite", tags: ["甜品"] , cooldownDays: 0, enabled: true },
+      { id: "m1", kind: "food", name: "旗山老街手工豆花", alias: "老街豆花", phone: "", address: "高雄市旗山區中山路", lat: 22.8855, lng: 120.4824, signature: "薑汁花生豆花", ratingNote: "4.8★ 在地老店", hoursHint: "09:00-18:00", verdict: "favorite", tags: ["甜品"], cooldownDays: 0, enabled: true },
       { id: "m2", kind: "food", name: "美濃古早味板條", alias: "古早味板條", phone: "", address: "高雄市美濃區美興街", lat: 22.8992, lng: 120.5421, signature: "乾板條＋滷大腸", ratingNote: "4.6★ 口袋名單", hoursHint: "07:00-14:00", verdict: "", tags: ["小吃"], cooldownDays: 0, enabled: true },
       { id: "m3", kind: "food", name: "左營眷村燒餅", alias: "眷村燒餅", phone: "", address: "高雄市左營區果峰街", lat: 22.6712, lng: 120.2925, signature: "黑胡椒蔥肉燒餅", ratingNote: "4.7★ 排隊名店", hoursHint: "06:00-11:30 易完售", verdict: "", tags: ["早餐"], cooldownDays: 0, enabled: true }
     ];
@@ -571,7 +644,9 @@
 
     let spots = loadSpots();
     let routeCache = JSON.parse(localStorage.getItem(STORAGE_CACHE) || "{}");
+    let nearbySnooze = JSON.parse(localStorage.getItem(STORAGE_SNOOZE) || "{}");
     let currentPos = { lat: 22.9765, lng: 120.5390, label: "杉林區" };
+    let prevDistMap = {};
     let activeMode = "all";
     let pendingSpotId = null;
     let editingSpotId = null;
@@ -584,6 +659,7 @@
     function saveData() {
       localStorage.setItem(STORAGE_SPOTS, JSON.stringify(spots));
       localStorage.setItem(STORAGE_CACHE, JSON.stringify(routeCache));
+      localStorage.setItem(STORAGE_SNOOZE, JSON.stringify(nearbySnooze));
       document.getElementById("cacheInfo").textContent =
         `快取 ${Object.keys(routeCache).length} 筆 · 25 分鐘有效`;
     }
@@ -601,16 +677,31 @@
       return diffDays < (s.cooldownDays || 7);
     }
 
+    function isNearbySnoozed(id) {
+      const until = nearbySnooze[id];
+      return until && Date.now() < until;
+    }
+
+    function snoozeNearby(id) {
+      nearbySnooze[id] = Date.now() + NEARBY_SNOOZE_MS;
+      saveData();
+      renderRadar();
+    }
+
+    function clearNearbySnooze() {
+      nearbySnooze = {};
+      saveData();
+      renderRadar();
+    }
+
     function parseRating(note) {
       const m = String(note || "").match(/([1-5](?:\.\d)?)/);
       return m ? parseFloat(m[1]) : 4.0;
     }
 
     function effectiveScore(item) {
-      // 數值越小排越前面：基礎為開車分鐘數
       let score = item.durationMin;
       if (item.kind === "food") {
-        // 高分名店給予繞路容忍度（例如 4.8★ 可抵銷約 6 分鐘）
         const r = parseRating(item.ratingNote);
         if (r >= 4.5) score -= Math.round((r - 4.2) * 10);
         if (item.verdict === "favorite") score -= 6;
@@ -655,10 +746,51 @@
       }
     }
 
+    function renderNearbyFoods() {
+      const box = document.getElementById("nearbyBox");
+      const list = document.getElementById("nearbyList");
+      const nearFoods = spots
+        .filter(s => s.enabled !== false && s.kind === "food" && s.verdict !== "avoid")
+        .map(s => {
+          const km = haversineKm(currentPos.lat, currentPos.lng, s.lat, s.lng);
+          const prev = prevDistMap[s.id];
+          const approaching = prev !== undefined && km < prev - 0.05;
+          prevDistMap[s.id] = km;
+          return { ...s, straightKm: km, approaching };
+        })
+        .filter(s => s.straightKm <= NEARBY_RADIUS_KM && !isNearbySnoozed(s.id))
+        .sort((a, b) => a.straightKm - b.straightKm)
+        .slice(0, 3);
+
+      if (!nearFoods.length) {
+        box.classList.add("hidden");
+        return;
+      }
+
+      box.classList.remove("hidden");
+      list.innerHTML = nearFoods.map(s => `
+        <div class="nearby-item">
+          <div class="nearby-info">
+            <div class="nearby-title">
+              <span>${escapeHtml(s.alias || s.name)}</span>
+              ${s.approaching ? `<span class="pill pill-near">靠近中</span>` : `<span class="pill pill-food">${s.straightKm.toFixed(1)} km</span>`}
+            </div>
+            <div class="nearby-sub">${escapeHtml(s.signature || s.ratingNote || s.address || "順路美食")}</div>
+          </div>
+          <div class="nearby-actions">
+            <button class="btn btn-sm btn-nav" onclick="openNav('${s.id}')">導航</button>
+            <button class="btn btn-sm" onclick="snoozeNearby('${s.id}')">略過</button>
+          </div>
+        </div>
+      `).join("");
+    }
+
     async function renderRadar() {
       const listEl = document.getElementById("radarList");
       document.getElementById("gpsStatus").textContent =
         `座標：${currentPos.lat.toFixed(4)}, ${currentPos.lng.toFixed(4)}（${currentPos.label}）`;
+
+      renderNearbyFoods();
 
       const filtered = spots
         .filter(s => s.enabled !== false)
@@ -827,6 +959,103 @@
     }
 
     function clearCache() { routeCache = {}; saveData(); renderRadar(); }
+
+    // ===== 快速貼上解析 & 剪貼簿 =====
+    async function pasteFromClipboard() {
+      try {
+        const text = await navigator.clipboard.readText();
+        document.getElementById("quickPasteInput").value = text;
+        parseQuickPaste();
+      } catch {
+        document.getElementById("quickPasteMsg").textContent = "瀏覽器限制自動讀取剪貼簿，請直接長按貼上到上方框內。";
+      }
+    }
+
+    function parseQuickPaste() {
+      const raw = document.getElementById("quickPasteInput").value.trim();
+      const msgEl = document.getElementById("quickPasteMsg");
+      if (!raw) {
+        msgEl.textContent = "請先貼上文字或 Google Maps 連結。";
+        return;
+      }
+
+      document.getElementById("fKind").value = "food";
+      toggleFoodFields();
+
+      // 抓經緯度：支援 @22.8855,120.4824 或 22.8855, 120.4824
+      const coordMatch = raw.match(/(-?\d{1,2}\.\d{3,})[,\s]+(-?\d{1,3}\.\d{3,})/);
+      if (coordMatch) {
+        document.getElementById("fLat").value = parseFloat(coordMatch[1]).toFixed(6);
+        document.getElementById("fLng").value = parseFloat(coordMatch[2]).toFixed(6);
+      }
+
+      // 抓評分
+      const ratingMatch = raw.match(/([1-5]\.\d)\s*(?:★|顆?星)?/);
+      if (ratingMatch) {
+        document.getElementById("fRatingNote").value = `${ratingMatch[1]}★ 快速收錄`;
+      }
+
+      // 抓電話
+      const phoneMatch = raw.match(/09\d{2}[-\s]?\d{3}[-\s]?\d{3}|0\d[-\s]?\d{6,8}/);
+      if (phoneMatch) {
+        document.getElementById("fPhone").value = phoneMatch[0].replace(/[-\s]/g, "");
+      }
+
+      // 移除 URL 與座標後嘗試提取店名與地址
+      const cleaned = raw
+        .replace(/https?:\/\/\S+/g, "")
+        .replace(/(-?\d{1,2}\.\d{3,})[,\s]+(-?\d{1,3}\.\d{3,})/g, "")
+        .replace(/([1-5]\.\d)\s*(?:★|顆?星)?/g, "")
+        .trim();
+
+      const addrMatch = cleaned.match(/([^\s，,]+(?:縣|市)[^\s，,]+(?:區|鄉|鎮|市)[^\s，,]*)/);
+      if (addrMatch) {
+        document.getElementById("fAddress").value = addrMatch[1].trim();
+      }
+
+      const nameCandidate = cleaned
+        .replace(addrMatch ? addrMatch[1] : "", "")
+        .split(/[\n｜|]/)[0]
+        .trim();
+      if (nameCandidate) {
+        document.getElementById("fName").value = nameCandidate;
+        document.getElementById("fAlias").value = nameCandidate.slice(0, 8);
+      }
+
+      msgEl.textContent = coordMatch
+        ? "已填入店名／評分與座標！確認後按下方「儲存新增據點」。"
+        : "已填入文字資訊，請按「地址轉座標」或「地圖點選」補齊座標後儲存。";
+      syncMarkerIfMapOpen();
+    }
+
+    // ===== 網址參數一鍵帶入（支援 iPhone 捷徑） =====
+    (function applyUrlParams() {
+      const p = new URLSearchParams(window.location.search);
+      const hasAny = p.has("name") || p.has("lat") || p.has("address");
+      if (!hasAny) return;
+
+      const body = document.getElementById("panelBody");
+      if (body.classList.contains("hidden")) togglePanel();
+
+      const kind = p.get("addKind") === "friend" ? "friend" : "food";
+      document.getElementById("fKind").value = kind;
+      toggleFoodFields();
+
+      if (p.get("name")) {
+        document.getElementById("fName").value = p.get("name");
+        document.getElementById("fAlias").value = p.get("alias") || p.get("name").slice(0, 8);
+      }
+      if (p.get("phone")) document.getElementById("fPhone").value = p.get("phone");
+      if (p.get("address")) document.getElementById("fAddress").value = p.get("address");
+      if (p.get("lat")) document.getElementById("fLat").value = p.get("lat");
+      if (p.get("lng")) document.getElementById("fLng").value = p.get("lng");
+      if (p.get("signature")) document.getElementById("fSignature").value = p.get("signature");
+      if (p.get("rating")) document.getElementById("fRatingNote").value = `${p.get("rating")}★ 捷徑帶入`;
+      if (p.get("hours")) document.getElementById("fHours").value = p.get("hours");
+
+      setLocMsg("已從網址參數帶入資料，確認無誤後按「儲存新增據點」！");
+      document.getElementById("formTitle").scrollIntoView({ behavior: "smooth", block: "center" });
+    })();
 
     // 匯出 / 匯入 JSON
     function exportJson() {
