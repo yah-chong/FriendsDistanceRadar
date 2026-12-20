@@ -157,7 +157,153 @@
     .full { grid-column: 1 / -1; }
     label.fl { display: block; font-size: 14px; color: var(--muted); margin-bottom: 4px; font-weight: 700; }
 
-    #pickMap { height: 250px; width: 100%; border-radius: 12px; border: 1px solid var(--card-border); margin-top: 8px; }
+    #pickMap, #radarMap { height: 260px; width: 100%; border-radius: 12px; border: 1px solid var(--card-border); margin-top: 8px; }
+    #radarMap { height: 320px; margin-bottom: 12px; }
+
+    /* === 高對比、大字體 Leaflet 美食彈窗樣式 === */
+    .radar-popup .leaflet-popup-content-wrapper {
+      background: #ffffff;
+      color: #111827;
+      border-radius: 16px;
+      padding: 0;
+      overflow: hidden;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.35);
+      border: 2px solid #1f2937;
+    }
+
+    .radar-popup .leaflet-popup-content {
+      margin: 0;
+      width: 290px !important;
+      font-family: -apple-system, BlinkMacSystemFont, "Noto Sans TC", sans-serif;
+    }
+
+    .radar-popup .leaflet-popup-close-button {
+      width: 36px !important;
+      height: 36px !important;
+      font-size: 26px !important;
+      line-height: 34px !important;
+      color: #ffffff !important;
+      background: rgba(0, 0, 0, 0.45);
+      border-radius: 50%;
+      top: 8px !important;
+      right: 8px !important;
+    }
+
+    .food-card {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .food-card-header {
+      background: #111827;
+      color: #ffffff;
+      padding: 14px 44px 12px 14px;
+    }
+
+    .food-title {
+      font-size: 20px;
+      font-weight: 800;
+      line-height: 1.25;
+      margin: 0 0 6px 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .food-badges {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: nowrap;
+    }
+
+    .score-pill {
+      background: #f59e0b;
+      color: #111827;
+      font-size: 15px;
+      font-weight: 900;
+      padding: 2px 8px;
+      border-radius: 6px;
+      white-space: nowrap;
+    }
+
+    .michelin-pill {
+      background: #dc2626;
+      color: #ffffff;
+      font-size: 14px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 6px;
+      white-space: nowrap;
+    }
+
+    .food-card-body {
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .info-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      font-size: 16px;
+      line-height: 1.4;
+      font-weight: 600;
+      color: #1f2937;
+    }
+
+    .info-icon {
+      font-size: 18px;
+      flex-shrink: 0;
+    }
+
+    .closed-tag {
+      display: inline-block;
+      background: #fee2e2;
+      color: #b91c1c;
+      font-size: 13px;
+      font-weight: 800;
+      padding: 1px 6px;
+      border-radius: 4px;
+      margin-left: 4px;
+    }
+
+    .parking-easy {
+      color: #065f46;
+      background: #d1fae5;
+      padding: 4px 8px;
+      border-radius: 8px;
+      border: 1.5px solid #059669;
+    }
+
+    .parking-hard {
+      color: #9a3412;
+      background: #ffedd5;
+      padding: 4px 8px;
+      border-radius: 8px;
+      border: 1.5px solid #ea580c;
+    }
+
+    .popup-nav-btn {
+      display: block;
+      text-align: center;
+      background: #2563eb;
+      color: #ffffff !important;
+      text-decoration: none;
+      font-size: 17px;
+      font-weight: 800;
+      padding: 12px;
+      margin: 0 14px 14px 14px;
+      border-radius: 10px;
+      box-shadow: 0 4px 0 #1d4ed8;
+    }
+
+    .popup-nav-btn:active {
+      transform: translateY(2px);
+      box-shadow: 0 2px 0 #1d4ed8;
+    }
 
     .bottom-nav {
       position: fixed; left: 0; right: 0; bottom: 0;
@@ -243,6 +389,13 @@
         <button class="seg-btn active" data-filter="all">全部 Top 5</button>
         <button class="seg-btn" data-filter="friend">👥 親友</button>
         <button class="seg-btn" data-filter="food">🍜 美食</button>
+      </div>
+
+      <div style="display:flex; justify-content:flex-end; margin-bottom:8px;">
+        <button class="btn btn-sm" style="background:#0d9488;" id="btnToggleRadarMap">🗺️ 展開雷達地圖</button>
+      </div>
+      <div id="radarMapWrap" class="hidden">
+        <div id="radarMap"></div>
       </div>
 
       <div class="nearby-box hidden" id="nearbyBox">
@@ -448,6 +601,7 @@
     let pendingToastSpotId = null;
     let voiceSpoken = {};
     let pickMap = null, pickMarker = null;
+    let radarMap = null, radarMarkersLayer = null;
 
     function loadJson(k, fb) { try { const v = JSON.parse(localStorage.getItem(k)); return v ?? fb; } catch { return fb; } }
     function saveAll() {
@@ -456,6 +610,104 @@
       localStorage.setItem(KEYS.snooze, JSON.stringify(snoozeMap));
       localStorage.setItem(KEYS.meta, JSON.stringify(meta));
     }
+
+    function buildFoodPopupHTML(store) {
+      const name = store.name || store.alias || "未命名據點";
+      const lat = store.location?.lat ?? store.lat;
+      const lng = store.location?.lng ?? store.lng;
+
+      const totalScore = store.rating && typeof store.rating === "object"
+        ? store.rating.total_score
+        : (parseRating(store.rating) !== null ? Math.round(parseRating(store.rating) * 20) : null);
+      const googleStar = store.rating && typeof store.rating === "object"
+        ? store.rating.google_star
+        : parseRating(store.rating);
+      const scoreText = totalScore !== null
+        ? `${totalScore} 分 (${googleStar !== null ? googleStar + "★" : "未評"})`
+        : "未評分";
+
+      const michelinLabel = store.badges?.michelin || (store.source && String(store.source).includes("必比登") ? "必比登推介" : "");
+      const michelinHTML = michelinLabel
+        ? `<span class="michelin-pill">★ ${esc(michelinLabel)}</span>`
+        : "";
+
+      const regularHours = store.hours?.regular
+        || ((store.openTime && store.closeTime) ? `${store.openTime}-${store.closeTime}` : "營業資訊未確認");
+      const closedText = store.hours?.closed_days?.length
+        ? `<span class="closed-tag">${store.hours.closed_days.map(esc).join("、")}休</span>`
+        : "";
+
+      const parkingText = store.facilities?.parking ?? store.parking ?? "未提供停車資訊";
+      const isEasy = store.facilities?.parking_easy !== undefined
+        ? !!store.facilities.parking_easy
+        : /停車場|好停|專用|免費/.test(String(parkingText));
+      const parkingClass = isEasy ? "parking-easy" : "parking-hard";
+      const parkingLabel = isEasy ? "好停車" : "較難停";
+
+      const mapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`;
+
+      return `
+        <div class="food-card">
+          <div class="food-card-header">
+            <div class="food-title">${esc(name)}</div>
+            <div class="food-badges">
+              <span class="score-pill">${esc(scoreText)}</span>
+              ${michelinHTML}
+            </div>
+          </div>
+
+          <div class="food-card-body">
+            <div class="info-row">
+              <span class="info-icon">🕒</span>
+              <div>${esc(regularHours)} ${closedText}</div>
+            </div>
+
+            <div class="info-row ${parkingClass}">
+              <span class="info-icon">🅿️</span>
+              <div><strong>${parkingLabel}：</strong>${esc(parkingText)}</div>
+            </div>
+          </div>
+
+          <a href="${mapsUrl}" target="_blank" rel="noopener" class="popup-nav-btn">
+            🧭 開啟 Google 地圖導航
+          </a>
+        </div>
+      `;
+    }
+
+    function updateRadarMapMarkers() {
+      if (!radarMap || !radarMarkersLayer) return;
+      radarMarkersLayer.clearLayers();
+      const filtered = spots.filter(s => s.enabled !== false && (radarFilter === "all" || s.kind === radarFilter) && validCoords(+s.lat, +s.lng));
+      filtered.forEach(store => {
+        L.marker([+store.lat, +store.lng])
+          .addTo(radarMarkersLayer)
+          .bindPopup(buildFoodPopupHTML(store), {
+            className: "radar-popup",
+            maxWidth: 320,
+            autoPanPadding: [20, 40]
+          });
+      });
+    }
+
+    document.getElementById("btnToggleRadarMap").onclick = () => {
+      const wrap = document.getElementById("radarMapWrap");
+      const btn = document.getElementById("btnToggleRadarMap");
+      const willOpen = wrap.classList.contains("hidden");
+      wrap.classList.toggle("hidden", !willOpen);
+      btn.textContent = willOpen ? "🗺️ 收合雷達地圖" : "🗺️ 展開雷達地圖";
+      if (willOpen) {
+        if (!radarMap) {
+          radarMap = L.map("radarMap").setView([pos.lat, pos.lng], 12);
+          L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png").addTo(radarMap);
+          radarMarkersLayer = L.layerGroup().addTo(radarMap);
+        } else {
+          radarMap.setView([pos.lat, pos.lng], radarMap.getZoom());
+        }
+        updateRadarMapMarkers();
+        setTimeout(() => radarMap.invalidateSize(), 150);
+      }
+    };
 
     function showAddMsg(text, type = "info") {
       const el = document.getElementById("addMsg");
@@ -601,6 +853,7 @@
 
     async function renderRadar() {
       updateGpsText(); checkBackupBanner();
+      updateRadarMapMarkers();
       const now = Date.now();
       const nearFoods = spots.filter(s => s.enabled !== false && s.kind === "food" && s.verdict !== "avoid")
         .map(s => ({ ...s, straight: haversineKm(pos.lat, pos.lng, s.lat, s.lng) }))
@@ -875,7 +1128,6 @@
       img.src = URL.createObjectURL(file);
     };
 
-    // 強化照片 EXIF 經緯度＋反查地址（含備援解析與狀態回饋）
     document.getElementById("fExifPhoto").onchange = async e => {
       const file = e.target.files[0]; if (!file) return;
       showAddMsg("正在讀取照片 EXIF GPS...", "info");
