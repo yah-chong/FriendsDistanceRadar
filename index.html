@@ -186,19 +186,24 @@
       background: #1e293b; border: 2px solid var(--accent); border-radius: 14px; padding: 12px; z-index: 9500;
     }
 
-/* 地圖展開、收合與長者可讀性修復 */
-#curatedMap {display:block;width:100%;height:360px;min-height:360px;border:2px solid #64748b;border-radius:12px;background:#dbeafe;z-index:0;}
-#curatedMapWrap {display:block;width:100%;margin-top:12px;min-height:360px;}
-#curatedMapWrap.hidden {display:none!important;}
-.curated-modes {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0;}
-.curated-mode {min-width:0;background:#334155;border:2px solid #64748b;border-radius:12px;color:#fff;padding:12px 4px;font-size:17px;font-weight:800;cursor:pointer;}
-.curated-mode.active {background:#f59e0b;border-color:#fde047;color:#111827;}
-.curated-filters {display:flex;flex-wrap:wrap;gap:8px;margin:12px 0;}
-.curated-chip {background:#334155;border:2px solid #64748b;border-radius:999px;color:white;padding:10px 12px;font-size:15px;font-weight:800;cursor:pointer;}
-.curated-chip.active {background:#0369a1;border-color:#7dd3fc;color:white;}
-.curated-empty {padding:20px;border:2px solid #475569;border-radius:12px;text-align:center;line-height:1.6;}
-#curatedMapStatus {font-size:15px;line-height:1.5;color:#e2e8f0;margin-top:8px;}
-@media(max-width:380px){.nav-btn{font-size:11px}.nav-btn .ico{font-size:18px}.curated-mode{font-size:15px}.card-head{flex-wrap:wrap}}
+    #curatedMap {display:block;width:100%;height:360px;min-height:360px;border:2px solid #64748b;border-radius:12px;background:#dbeafe;z-index:0;}
+    #curatedMapWrap {display:block;width:100%;margin-top:12px;min-height:360px;}
+    #curatedMapWrap.hidden {display:none!important;}
+    .curated-modes {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0;}
+    .curated-mode {min-width:0;background:#334155;border:2px solid #64748b;border-radius:12px;color:#fff;padding:12px 4px;font-size:17px;font-weight:800;cursor:pointer;}
+    .curated-mode.active {background:#f59e0b;border-color:#fde047;color:#111827;}
+    .curated-filters {display:flex;flex-wrap:wrap;gap:8px;margin:12px 0;}
+    .curated-chip {background:#334155;border:2px solid #64748b;border-radius:999px;color:white;padding:10px 12px;font-size:15px;font-weight:800;cursor:pointer;}
+    .curated-chip.active {background:#0369a1;border-color:#7dd3fc;color:white;}
+    .curated-empty {padding:20px;border:2px solid #475569;border-radius:12px;text-align:center;line-height:1.6;}
+    #curatedMapStatus {font-size:15px;line-height:1.5;color:#e2e8f0;margin-top:8px;}
+    .geo-box {
+      margin-top: 10px; padding: 10px 12px; border-radius: 12px;
+      background: #0f172a; border: 1px solid #475569;
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .geo-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    @media(max-width:380px){.nav-btn{font-size:11px}.nav-btn .ico{font-size:18px}.curated-mode{font-size:15px}.card-head{flex-wrap:wrap}}
   </style>
 </head>
 <body>
@@ -270,11 +275,21 @@
       <div id="radarList"></div>
     </section>
 
-
     <section id="tabCurated" class="hidden">
       <div class="card" style="border-left-color:var(--food)">
         <div style="font-size:21px;font-weight:900">🍽️ 精選美食 5 公里雷達</div>
         <div class="hint" id="curatedInfo">支援精選 JSON 資料、距離、餐別與設備篩選；與原本美食口袋共用資料。</div>
+
+        <div class="geo-box">
+          <div style="font-size:15px;font-weight:800;color:#fde68a;" id="geoSummary">座標狀態統計中…</div>
+          <div class="geo-actions">
+            <button type="button" class="btn btn-food btn-sm" id="btnBatchGeoStart">🌐 開始轉經緯度</button>
+            <button type="button" class="btn btn-sm" id="btnBatchGeoStop" disabled>⏸ 暫停</button>
+            <button type="button" class="btn btn-nav btn-sm" id="btnBatchGeoExport">💾 匯出已轉 JSON</button>
+          </div>
+          <div class="hint" id="geoProgress">尚未啟動批次轉檔（支援快取與降級查詢，可隨時暫停並匯出）。</div>
+        </div>
+
         <div class="curated-modes" id="curatedModes">
           <button type="button" class="curated-mode active" data-mode="all" aria-pressed="true">全部</button>
           <button type="button" class="curated-mode" data-mode="meal" aria-pressed="false">🍽️ 用餐</button>
@@ -291,10 +306,15 @@
           <span class="hint" id="curatedCount">依距離顯示</span>
           <button type="button" class="btn btn-primary btn-sm" id="curatedMapToggle">🗺️ 展開地圖</button>
         </div>
-        <div id="curatedMapWrap" class="hidden"><div id="curatedMap" aria-label="精選美食位置地圖"></div><div id="curatedMapStatus" role="status" aria-live="polite">地圖載入中…</div><a class="btn btn-primary btn-sm" id="curatedExternalMap" href="https://www.google.com/maps" target="_blank" rel="noopener noreferrer" style="margin-top:10px">🌐 使用 Google 地圖查看位置</a></div>
+        <div id="curatedMapWrap" class="hidden">
+          <div id="curatedMap" aria-label="精選美食位置地圖"></div>
+          <div id="curatedMapStatus" role="status" aria-live="polite">地圖載入中…</div>
+          <a class="btn btn-primary btn-sm" id="curatedExternalMap" href="https://www.google.com/maps" target="_blank" rel="noopener noreferrer" style="margin-top:10px">🌐 使用 Google 地圖查看位置</a>
+        </div>
       </div>
       <div id="curatedResults"></div>
     </section>
+
     <section id="tabPocket" class="hidden">
       <div class="card" style="border-left-color:var(--food); gap:10px;">
         <input id="pocketSearch" placeholder="搜尋店名、招牌菜、地區、心得..." />
@@ -369,13 +389,12 @@
                 <option value="avoid">👎 不再考慮</option>
               </select>
             </div>
-
-              <div><label class="fl">餐飲時段</label><select id="fType"><option value="meal">🍽️ 正餐用餐</option><option value="tea">☕ 下午茶/點心</option></select></div>
-              <div><label class="fl">精選評分 (0-100，留空不設定)</label><input id="fScore" type="number" min="0" max="100" placeholder="例如 96" /></div>
-              <div class="full" style="display:flex;flex-wrap:wrap;gap:15px">
-                <label class="switch-label"><input id="fParkingEasy" type="checkbox" style="width:auto" /> 🅿️ 好停車</label>
-                <label class="switch-label"><input id="fHasAc" type="checkbox" style="width:auto" /> ❄️ 有冷氣</label>
-              </div>
+            <div><label class="fl">餐飲時段</label><select id="fType"><option value="meal">🍽️ 正餐用餐</option><option value="tea">☕ 下午茶/點心</option></select></div>
+            <div><label class="fl">精選評分 (0-100，留空不設定)</label><input id="fScore" type="number" min="0" max="100" placeholder="例如 96" /></div>
+            <div class="full" style="display:flex;flex-wrap:wrap;gap:15px">
+              <label class="switch-label"><input id="fParkingEasy" type="checkbox" style="width:auto" /> 🅿️ 好停車</label>
+              <label class="switch-label"><input id="fHasAc" type="checkbox" style="width:auto" /> ❄️ 有冷氣</label>
+            </div>
             <div><label class="fl">店名／姓名</label><input id="fName" /></div>
             <div><label class="fl">簡短暱稱</label><input id="fAlias" /></div>
             <div><label class="fl">個人評分 (1-5，留空=未評分)</label><input id="fRating" type="number" step="0.1" min="1" max="5" placeholder="未評分" /></div>
@@ -453,8 +472,8 @@
 
   <nav class="bottom-nav" id="bottomNav">
     <button class="nav-btn active" data-tab="tabRadar"><span class="ico">📡</span><span>附近雷達</span></button>
-      <button class="nav-btn" data-tab="tabCurated"><span class="ico">🍽️</span><span>精選5km</span></button>
-      <button class="nav-btn" data-tab="tabPocket"><span class="ico">❤️</span><span>美食口袋</span></button>
+    <button class="nav-btn" data-tab="tabCurated"><span class="ico">🍽️</span><span>精選5km</span></button>
+    <button class="nav-btn" data-tab="tabPocket"><span class="ico">❤️</span><span>美食口袋</span></button>
     <button class="nav-btn" data-tab="tabAdd"><span class="ico">➕</span><span>快速新增</span></button>
     <button class="nav-btn" data-tab="tabManage"><span class="ico">⚙️</span><span>管理設定</span></button>
   </nav>
@@ -473,7 +492,13 @@
       document.getElementById("appIcon").href = u;
     })();
 
-    const KEYS = { spots: "radar2_spots_v1", cache: "radar2_cache_v1", snooze: "radar2_snooze_v1", meta: "radar2_meta_v1" };
+    const KEYS = {
+      spots: "radar2_spots_v1",
+      cache: "radar2_cache_v1",
+      snooze: "radar2_snooze_v1",
+      meta: "radar2_meta_v1",
+      geoCache: "radar2_geocode_cache_v1"
+    };
     const VERDICT_LABEL = { wishlist: "📌 想吃清單", favorite: "❤️ 我的最愛", revisit: "👍 值得再訪", okay: "😐 普通", avoid: "👎 不再考慮" };
 
     const SEED = [
@@ -486,6 +511,7 @@
     let routeCache = loadJson(KEYS.cache, {});
     let snoozeMap = loadJson(KEYS.snooze, {});
     let meta = loadJson(KEYS.meta, { lastExportAt: 0, voice: false, tripIds: [] });
+    let geoCache = loadJson(KEYS.geoCache, {});
     let pos = { lat: 22.9765, lng: 120.5390, label: "杉林區" };
     let watchId = null;
     let radarFilter = "all";
@@ -495,6 +521,7 @@
     let pendingToastSpotId = null;
     let voiceSpoken = {};
     let pickMap = null, pickMarker = null;
+    let batchGeoRunning = false;
 
     function loadJson(k, fb) { try { const v = JSON.parse(localStorage.getItem(k)); return v ?? fb; } catch { return fb; } }
     function saveAll() {
@@ -502,6 +529,7 @@
       localStorage.setItem(KEYS.cache, JSON.stringify(routeCache));
       localStorage.setItem(KEYS.snooze, JSON.stringify(snoozeMap));
       localStorage.setItem(KEYS.meta, JSON.stringify(meta));
+      localStorage.setItem(KEYS.geoCache, JSON.stringify(geoCache));
     }
 
     function showAddMsg(text, type = "info") {
@@ -524,12 +552,15 @@
     }
 
     function validCoords(lat, lng) {
-      return Number.isFinite(lat) && Number.isFinite(lng) && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180;
+      if (lat === null || lat === undefined || lng === null || lng === undefined || lat === "" || lng === "") return false;
+      const nLat = +lat, nLng = +lng;
+      return Number.isFinite(nLat) && Number.isFinite(nLng) && nLat >= -90 && nLat <= 90 && nLng >= -180 && nLng <= 180;
     }
 
     function haversineKm(a, b, c, d) {
+      if (!validCoords(a, b) || !validCoords(c, d)) return Infinity;
       const R = 6371, r = x => x * Math.PI / 180;
-      const x = Math.sin(r(c - a) / 2) ** 2 + Math.cos(r(a)) * Math.cos(r(c)) * Math.sin(r(d - b) / 2) ** 2;
+      const x = Math.sin(r(+c - +a) / 2) ** 2 + Math.cos(r(+a)) * Math.cos(r(+c)) * Math.sin(r(+d - +b) / 2) ** 2;
       return R * 2 * Math.atan2(Math.sqrt(x), Math.sqrt(1 - x));
     }
 
@@ -655,7 +686,8 @@
     async function renderRadar() {
       updateGpsText(); checkBackupBanner();
       const now = Date.now();
-      const nearFoods = spots.filter(s => s.enabled !== false && s.kind === "food" && s.verdict !== "avoid")
+      const validSpots = spots.filter(s => s.enabled !== false && validCoords(s.lat, s.lng));
+      const nearFoods = validSpots.filter(s => s.kind === "food" && s.verdict !== "avoid")
         .map(s => ({ ...s, straight: haversineKm(pos.lat, pos.lng, s.lat, s.lng) }))
         .filter(s => s.straight <= 3.0 && !(snoozeMap[s.id] > now))
         .sort((a, b) => a.straight - b.straight).slice(0, 3);
@@ -679,7 +711,7 @@
 
       maybeSpeak(nearFoods);
 
-      const pool = spots.filter(s => s.enabled !== false && (radarFilter === "all" || s.kind === radarFilter))
+      const pool = validSpots.filter(s => radarFilter === "all" || s.kind === radarFilter)
         .map(s => ({ ...s, straight: haversineKm(pos.lat, pos.lng, s.lat, s.lng) }))
         .sort((a, b) => a.straight - b.straight).slice(0, 12);
       const enriched = await Promise.all(pool.map(async s => ({ ...s, ...(await getRouteMetrics(s)) })));
@@ -742,7 +774,7 @@
 
       document.getElementById("pocketCount").textContent = `共 ${list.length} 家`;
       document.getElementById("pocketList").innerHTML = list.map(s => {
-        const st = getOpenStatus(s), inTrip = tripSet.has(s.id);
+        const st = getOpenStatus(s), inTrip = tripSet.has(s.id), hasC = validCoords(s.lat, s.lng);
         return `
           <div class="card is-food">
             ${s.photo ? `<img class="card-photo" src="${s.photo}" alt="" />` : ""}
@@ -751,18 +783,19 @@
                 <div class="card-title">${esc(s.alias || s.name)}</div>
                 <span class="badge b-verdict">${VERDICT_LABEL[s.verdict || "wishlist"]}</span>
                 <span class="badge ${st.cls}">${st.text}</span>
+                ${!hasC ? `<span class="badge b-closing">待轉座標</span>` : ""}
               </div>
               <button class="btn btn-sm ${inTrip ? "btn-nav" : ""}" data-trip="${s.id}">${inTrip ? "✓ 本趟順路" : "+ 順路"}</button>
             </div>
             <div class="card-meta">
-              <span>📍 ${s.km.toFixed(1)}km</span>
+              <span>📍 ${hasC ? s.km.toFixed(1) + "km" : "未定位"}</span>
               <span>⭐ ${s.r !== null ? s.r.toFixed(1) + "分" : "未評分"}</span>
               ${s.signature ? `<span>🍡 ${esc(s.signature)}</span>` : ""}
               ${s.price ? `<span>💰 約${s.price}元</span>` : ""}
             </div>
             ${s.note ? `<div class="hint">${esc(s.note)}</div>` : ""}
             <div class="card-actions">
-              <button class="btn btn-nav btn-sm" data-nav="${s.id}">導航</button>
+              ${hasC ? `<button class="btn btn-nav btn-sm" data-nav="${s.id}">導航</button>` : ""}
               <button class="btn btn-edit btn-sm" data-edit="${s.id}">編輯</button>
               <button class="btn btn-sm" data-detail="${s.id}">詳情</button>
             </div>
@@ -816,25 +849,37 @@
       catch { alert("請手動長按貼上"); }
     };
 
-    function buildAddressCandidates(rawAddr, rawName) {
-      const list = [], clean = String(rawAddr || "").replace(/^\d{3,6}\s*/, "").replace(/臺/g, "台").trim();
+    function buildAddressCandidates(rawAddr, rawName, city = "") {
+      const list = [];
+      const clean = String(rawAddr || "")
+        .replace(/^\d{3,6}\s*/, "")
+        .replace(/臺/g, "台")
+        .replace(/[\u4e00-\u9fff]+里/g, "")
+        .replace(/(地下|B\d+).*$/i, "")
+        .trim();
       if (clean) {
         list.push({ q: clean, label: "完整地址" });
         const noNum = clean.replace(/\d+(?:之\d+)?號.*$/, "").trim();
         if (noNum && noNum !== clean) list.push({ q: noNum, label: "聚落/路段" });
-        const mRi = clean.match(/(.+?[縣市].+?[區鄉鎮市])(.+?[里村])?/);
-        if (mRi) { if (mRi[2]) list.push({ q: mRi[1] + mRi[2], label: "村里中心" }); list.push({ q: mRi[1], label: "鄉鎮中心" }); }
+        const mRi = clean.match(/(.+?[縣市].+?[區鄉鎮市])/);
+        if (mRi) list.push({ q: mRi[1], label: "鄉鎮中心" });
       }
-      if (rawName && String(rawName).trim()) list.push({ q: String(rawName).trim(), label: "店名搜尋" });
+      const nameQ = `${city || ""} ${rawName || ""}`.replace(/\(.*?\)/g, "").trim();
+      if (nameQ) list.push({ q: nameQ, label: "縣市+店名" });
       const seen = new Set();
       return list.filter(item => item.q && !seen.has(item.q) && seen.add(item.q));
     }
 
     async function queryNominatim(q) {
+      if (geoCache[q]) return geoCache[q];
       const r = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=tw&accept-language=zh-TW&q=${encodeURIComponent(q)}`);
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
       const d = await r.json();
-      return d && d.length ? d[0] : null;
+      if (!d || !d.length) return null;
+      const hit = { lat: +d[0].lat, lon: +d[0].lon, display_name: d[0].display_name || q };
+      geoCache[q] = hit;
+      saveAll();
+      return hit;
     }
 
     async function reverseGeocodeFill(lat, lng, force = false) {
@@ -854,7 +899,7 @@
     function ensureMapOpen(lat, lng) {
       const wrap = document.getElementById("pickMapWrap");
       wrap.classList.remove("hidden");
-      const la = validCoords(lat, lng) ? lat : pos.lat, ln = validCoords(lat, lng) ? lng : pos.lng;
+      const la = validCoords(lat, lng) ? +lat : pos.lat, ln = validCoords(lat, lng) ? +lng : pos.lng;
       if (!pickMap) {
         pickMap = L.map("pickMap").setView([la, ln], 15);
         L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png").addTo(pickMap);
@@ -928,7 +973,6 @@
       img.src = URL.createObjectURL(file);
     };
 
-    // 強化照片 EXIF 經緯度＋反查地址（含備援解析與狀態回饋）
     document.getElementById("fExifPhoto").onchange = async e => {
       const file = e.target.files[0]; if (!file) return;
       showAddMsg("正在讀取照片 EXIF GPS...", "info");
@@ -994,7 +1038,7 @@
       saveAll();
       resetAddForm(true);
       showAddMsg("✅ 已儲存並清空表單，可直接輸入下一筆！", "ok");
-      renderRadar(); renderPocket(); renderManage();
+      renderRadar(); renderPocket(); renderManage(); renderCurated();
     }
 
     document.getElementById("btnSaveSpot").onclick = () => {
@@ -1019,24 +1063,29 @@
         closeTime: document.getElementById("fCloseTime").value || "",
         phone: document.getElementById("fPhone").value.trim(),
         note: document.getElementById("fNote").value.trim(),
-        address, lat, lng, photo: pendingPhotoData || "", enabled: true
+        address, lat, lng, needs_geocode: false, photo: pendingPhotoData || "", enabled: true
       });
     };
 
     function renderManage() {
-      document.getElementById("storageStats").textContent = `目前共 ${spots.length} 筆據點（美食 ${spots.filter(s => s.kind === "food").length} 筆）`;
-      document.getElementById("manageList").innerHTML = spots.map(s => `
-        <div class="card ${s.kind === "food" ? "is-food" : ""}">
-          <div class="card-head">
-            <div class="card-title">${s.kind === "food" ? "🍜" : "👥"} ${esc(s.alias || s.name)}</div>
-            <div class="card-actions">
-              <button class="btn btn-edit btn-sm" data-edit="${s.id}">編輯</button>
-              <button class="btn btn-danger btn-sm" data-del="${s.id}">刪除</button>
+      const validCount = spots.filter(s => validCoords(s.lat, s.lng)).length;
+      document.getElementById("storageStats").textContent =
+        `目前共 ${spots.length} 筆據點（美食 ${spots.filter(s => s.kind === "food").length} 筆 · 已定位 ${validCount} 筆 · 待轉 ${spots.length - validCount} 筆）`;
+      document.getElementById("manageList").innerHTML = spots.map(s => {
+        const coordText = validCoords(s.lat, s.lng) ? `${(+s.lat).toFixed(4)}, ${(+s.lng).toFixed(4)}` : "待轉座標";
+        return `
+          <div class="card ${s.kind === "food" ? "is-food" : ""}">
+            <div class="card-head">
+              <div class="card-title">${s.kind === "food" ? "🍜" : "👥"} ${esc(s.alias || s.name)}</div>
+              <div class="card-actions">
+                <button class="btn btn-edit btn-sm" data-edit="${s.id}">編輯</button>
+                <button class="btn btn-danger btn-sm" data-del="${s.id}">刪除</button>
+              </div>
             </div>
+            <div class="hint">${esc(s.address || coordText)}</div>
           </div>
-          <div class="hint">${esc(s.address || `${s.lat.toFixed(4)}, ${s.lng.toFixed(4)}`)}</div>
-        </div>
-      `).join("");
+        `;
+      }).join("");
     }
 
     document.getElementById("btnExportJson").onclick = () => {
@@ -1056,7 +1105,7 @@
           openModal(`
             <h3 style="margin-top:0;">匯入預覽（${list.length} 筆）</h3>
             <div class="hint" style="max-height:200px; overflow:auto; margin-bottom:12px;">
-              ${list.slice(0, 20).map(x => `• ${esc(x.name || "未命名")} (${x.kind || "friend"})`).join("<br/>")}
+              ${list.slice(0, 20).map(x => `• ${esc(x.name || "未命名")} (${x.kind || "food"})`).join("<br/>")}
             </div>
             <div style="display:flex; gap:8px; justify-content:flex-end;">
               <button class="btn" id="impCancel">取消</button>
@@ -1065,14 +1114,8 @@
           `);
           document.getElementById("impCancel").onclick = closeModal;
           document.getElementById("impConfirm").onclick = () => {
-            const map = new Map(spots.map(s => [s.id, s]));
-            list.forEach(item => {
-              const lat = +(item.location?.lat ?? item.lat), lng = +(item.location?.lng ?? item.lng);
-                if (!item?.name || !validCoords(lat, lng)) return;
-              const id = item.id || "s_" + Math.random().toString(36).slice(2, 8);
-              map.set(id, { ...item, id, lat, lng, kind:item.kind || "food", type:item.type || guessCuratedType(item), rating: typeof item.rating === "object" ? item.rating : parseRating(item.rating), enabled: item.enabled !== false });
-            });
-            spots = Array.from(map.values()); saveAll(); closeModal(); renderRadar(); renderPocket(); renderManage();
+            mergeCuratedItems(list);
+            closeModal(); renderRadar(); renderPocket(); renderManage(); renderCurated();
           };
         } catch { alert("JSON 解析失敗"); }
       };
@@ -1084,7 +1127,7 @@
     document.body.addEventListener("click", e => {
       const t = e.target.closest("button"); if (!t) return;
       if (t.dataset.nav) {
-        const s = spots.find(x => x.id === t.dataset.nav); if (!s) return;
+        const s = spots.find(x => x.id === t.dataset.nav); if (!s || !validCoords(s.lat, s.lng)) return;
         const app = document.getElementById("navApp").value;
         window.open(app === "apple" ? `maps://?daddr=${s.lat},${s.lng}&dirflg=d` : `https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lng}&travelmode=driving`, "_blank");
         pendingToastSpotId = s.id;
@@ -1141,7 +1184,7 @@
         `);
         document.getElementById("dCancel").onclick = closeModal;
         document.getElementById("dOk").onclick = () => {
-          spots = spots.filter(x => x.id !== s.id); saveAll(); closeModal(); renderRadar(); renderPocket(); renderManage();
+          spots = spots.filter(x => x.id !== s.id); saveAll(); closeModal(); renderRadar(); renderPocket(); renderManage(); renderCurated();
         };
       }
       if (t.dataset.verdict) {
@@ -1166,11 +1209,12 @@
 
     renderRadar();
 
-    // 精選 5km 雷達：整合 indexv05.html，與原雷達共享 spots 資料與導航設定。
+    // 精選 5km 雷達 + 批次地址轉經緯度
     const CURATED_DAYS = ["週日","週一","週二","週三","週四","週五","週六"];
     let curatedMode = "all";
     const curatedFilters = {only5km:true,star95:false,parking_easy:false,has_ac:false,open_only:false};
     let curatedMap = null, curatedMarkerLayer = null;
+
     function guessCuratedType(s) {
       if(s.type === "tea" || s.type === "meal") return s.type;
       return /豆花|茶|咖啡|冰|甜|湯圓|包子|豆皮|臭豆腐|點心|蛋糕/.test((s.name||"")+" "+(s.signature||"")) ? "tea" : "meal";
@@ -1192,7 +1236,7 @@
       return {open:false,label:"目前休息"};
     }
     function getCuratedRows(){
-      return spots.filter(s=>s.kind === "food" && s.enabled !== false && validCoords(+s.lat,+s.lng))
+      return spots.filter(s=>s.kind === "food" && s.enabled !== false && validCoords(s.lat,s.lng))
       .map(s=>({...s,curType:guessCuratedType(s),curScore:getCuratedScore(s),curKm:haversineKm(pos.lat,pos.lng,+s.lat,+s.lng),curOpen:curatedOpen(s)}))
       .filter(s=>(curatedMode==="all"||s.curType===curatedMode) && (!curatedFilters.only5km||s.curKm<=5) &&
       (!curatedFilters.star95||(s.curScore!==null&&s.curScore>=95)) &&
@@ -1203,7 +1247,17 @@
     function curatedNavUrl(s){return document.getElementById("navApp").value==="apple" ?
       `https://maps.apple.com/?daddr=${s.lat},${s.lng}&dirflg=d` :
       `https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lng}&travelmode=driving`;}
+
+    function updateGeoSummary() {
+      const foods = spots.filter(s => s.kind === "food");
+      const ok = foods.filter(s => validCoords(s.lat, s.lng)).length;
+      const pending = foods.length - ok;
+      document.getElementById("geoSummary").textContent =
+        `精選/口袋美食共 ${foods.length} 筆｜已定位 ${ok} 筆｜待轉座標 ${pending} 筆`;
+    }
+
     function renderCurated(){
+      updateGeoSummary();
       const rows=getCuratedRows();
       document.getElementById("curatedExternalMap").href=`https://www.google.com/maps/@${pos.lat},${pos.lng},13z`;
       document.getElementById("curatedCount").textContent=`共 ${spots.filter(s=>s.kind==="food").length} 筆美食，顯示 ${rows.length} 家（最多 10 家）`;
@@ -1222,16 +1276,90 @@
           <div class="card-actions"><button class="btn btn-nav btn-sm" data-nav="${esc(s.id)}">導航</button>
           <button class="btn btn-edit btn-sm" data-edit="${esc(s.id)}">編輯</button>
           <button class="btn btn-sm" data-detail="${esc(s.id)}">詳情</button></div></div>`).join(""):
-          `<div class="curated-empty">目前沒有符合條件的美食。可關閉「5 公里內」或其他篩選條件。</div>`;
+          `<div class="curated-empty">目前沒有符合條件的美食。可關閉「5 公里內」或其他篩選條件，或按上方「開始轉經緯度」。</div>`;
       if(curatedMap&&curatedMarkerLayer){curatedMarkerLayer.clearLayers();curatedMap.setView([pos.lat,pos.lng],curatedFilters.only5km?12:10);
         rows.forEach(s=>{const icon=L.divIcon({className:"",html:`<div style="background:${s.curOpen.open===false?"#64748b":s.curScore!==null&&s.curScore>=95?"#b91c1c":"#d97706"};color:white;border:2px solid white;border-radius:50%;width:33px;height:33px;display:grid;place-items:center;font-weight:900">${s.curOpen.open===false?"休":s.curScore!==null&&s.curScore>=95?"★":"食"}</div>`,iconSize:[33,33],iconAnchor:[16,16]});
           L.marker([s.lat,s.lng],{icon}).addTo(curatedMarkerLayer).bindPopup(`<strong>${esc(s.name)}</strong><br>${s.curKm.toFixed(1)} 公里 · ${s.curOpen.label}<br><a href="${curatedNavUrl(s)}" target="_blank" rel="noopener noreferrer">🧭 開啟導航</a>`);
         });
       }
     }
+
+    async function runBatchGeocode() {
+      if (batchGeoRunning) return;
+      const targets = spots.filter(s => s.kind === "food" && !validCoords(s.lat, s.lng));
+      if (!targets.length) {
+        document.getElementById("geoProgress").textContent = "✅ 所有美食都已有座標，無需再轉。";
+        return;
+      }
+      batchGeoRunning = true;
+      document.getElementById("btnBatchGeoStart").disabled = true;
+      document.getElementById("btnBatchGeoStop").disabled = false;
+
+      let success = 0, miss = 0;
+      for (let i = 0; i < targets.length; i++) {
+        if (!batchGeoRunning) break;
+        const s = targets[i];
+        document.getElementById("geoProgress").textContent =
+          `轉換中 ${i + 1}/${targets.length}：${s.name}（已成功 ${success}，未命中 ${miss}）`;
+        const candidates = buildAddressCandidates(s.address, s.name, s.city);
+        let hit = null, usedLabel = "";
+        for (const c of candidates) {
+          try {
+            const res = await queryNominatim(c.q);
+            if (res && validCoords(res.lat, res.lon)) {
+              hit = res; usedLabel = c.label; break;
+            }
+          } catch {}
+          await new Promise(r => setTimeout(r, 1250));
+        }
+        if (hit) {
+          s.lat = +Number(hit.lat).toFixed(6);
+          s.lng = +Number(hit.lon).toFixed(6);
+          s.needs_geocode = false;
+          s.geocode_source = `nominatim:${usedLabel}`;
+          success++;
+        } else {
+          miss++;
+        }
+        if ((i + 1) % 5 === 0 || i === targets.length - 1) {
+          saveAll();
+          updateGeoSummary();
+        }
+      }
+
+      batchGeoRunning = false;
+      document.getElementById("btnBatchGeoStart").disabled = false;
+      document.getElementById("btnBatchGeoStop").disabled = true;
+      document.getElementById("geoProgress").textContent =
+        `完成／停止：本次成功 ${success} 筆、未命中 ${miss} 筆。可按「匯出已轉 JSON」存檔。`;
+      renderCurated(); renderPocket(); renderManage();
+    }
+
+    document.getElementById("btnBatchGeoStart").onclick = runBatchGeocode;
+    document.getElementById("btnBatchGeoStop").onclick = () => {
+      batchGeoRunning = false;
+      document.getElementById("geoProgress").textContent = "⏸ 已暫停，進度與快取已保留。";
+    };
+    document.getElementById("btnBatchGeoExport").onclick = () => {
+      const foodSpots = spots.filter(s => s.kind === "food");
+      const payload = {
+        schema: "radar2-curated-v1",
+        exported_at: new Date().toISOString(),
+        count: foodSpots.length,
+        geocoded_count: foodSpots.filter(s => validCoords(s.lat, s.lng)).length,
+        spots: foodSpots
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json;charset=utf-8" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "curated-foods.geocoded.json";
+      a.click();
+      URL.revokeObjectURL(a.href);
+    };
+
     document.getElementById("curatedModes").addEventListener("click",e=>{const b=e.target.closest("[data-mode]");if(!b)return;curatedMode=b.dataset.mode;document.querySelectorAll("#curatedModes [data-mode]").forEach(x=>{const on=x===b;x.classList.toggle("active",on);x.setAttribute("aria-pressed",String(on));});renderCurated();});
     document.getElementById("curatedFilters").addEventListener("click",e=>{const b=e.target.closest("[data-filter]");if(!b)return;const k=b.dataset.filter;curatedFilters[k]=!curatedFilters[k];b.classList.toggle("active",curatedFilters[k]);b.setAttribute("aria-pressed",String(curatedFilters[k]));renderCurated();});
-    // 地圖必須在可見且具有高度的容器中初始化；重開與切換標籤時重新量測。
+
     let curatedTileLoaded = false;
     function refreshCuratedMapSize() {
       if (!curatedMap || document.getElementById("tabCurated").classList.contains("hidden") || document.getElementById("curatedMapWrap").classList.contains("hidden")) return;
@@ -1270,31 +1398,68 @@
       if(e.target.closest('[data-tab="tabCurated"]')) setTimeout(refreshCuratedMapSize,120);
     });
     window.addEventListener("resize",()=>refreshCuratedMapSize());
-    // Safe merge: import v05 local data only once; coordinates and distinct names prevent duplicate seed records.
-    function mergeCuratedItems(items){let added=0;for(const item of items){if(!item || !item.name)continue;
-      const lat=+(item.location?.lat??item.lat),lng=+(item.location?.lng??item.lng);if(!validCoords(lat,lng))continue;
-      const existing=spots.find(s=>s.id===item.id || (s.kind===(item.kind||"food") && (s.name===item.name || (s.name===item.name && haversineKm(s.lat,s.lng,lat,lng)<0.1))));
-      if(existing){const original={...existing};Object.assign(existing,{...item,...original,lat:+original.lat,lng:+original.lng});if(item.rating && (typeof original.rating!=="number"||!Number.isFinite(original.rating)))existing.rating=item.rating;
-        if(original.score==null && item.score!=null)existing.score=item.score;
-        if(!original.hours && item.hours)existing.hours=item.hours;
-        if(!original.facilities && item.facilities)existing.facilities=item.facilities;
-        if(!original.type && item.type)existing.type=item.type;
-      }else{spots.push({...item,id:item.id||"cur_"+Math.random().toString(36).slice(2),lat,lng,kind:item.kind||"food",type:guessCuratedType(item),enabled:item.enabled!==false});added++;}}
-      saveAll();return added;
+
+    function mergeCuratedItems(items){
+      let added=0;
+      for(const item of items){
+        if(!item || !item.name)continue;
+        const rawLat = item.location?.lat ?? item.lat;
+        const rawLng = item.location?.lng ?? item.lng;
+        const hasC = validCoords(rawLat, rawLng);
+        const lat = hasC ? +rawLat : null;
+        const lng = hasC ? +rawLng : null;
+        const existing = spots.find(s => s.id === item.id || (s.kind === (item.kind || "food") && s.name === item.name));
+        if(existing){
+          const original = {...existing};
+          Object.assign(existing, {...item, ...original});
+          if (hasC && !validCoords(original.lat, original.lng)) {
+            existing.lat = lat; existing.lng = lng; existing.needs_geocode = false;
+          }
+          if(item.rating && (typeof original.rating!=="number"||!Number.isFinite(original.rating)))existing.rating=item.rating;
+          if(original.score==null && item.score!=null)existing.score=item.score;
+          if(!original.hours && item.hours)existing.hours=item.hours;
+          if(!original.facilities && item.facilities)existing.facilities=item.facilities;
+          if(!original.type && item.type)existing.type=item.type;
+        } else {
+          spots.push({
+            ...item,
+            id: item.id || "cur_" + Math.random().toString(36).slice(2),
+            lat, lng,
+            needs_geocode: !hasC,
+            kind: item.kind || "food",
+            type: guessCuratedType(item),
+            enabled: item.enabled !== false
+          });
+          added++;
+        }
+      }
+      saveAll();
+      return added;
     }
+
     function migrateV05(){if(localStorage.getItem("radar2_v05_migrated_v1"))return;
       try{const list=JSON.parse(localStorage.getItem("radar2_integrated_v1")||"null");
         const legacySeed=[{id:"s_ka_01",kind:"food",type:"tea",name:"旗山老街手工豆花",alias:"老街豆花",lat:22.8855,lng:120.4824,rating:{total_score:96,google_star:4.8},signature:"薑汁花生豆花",facilities:{parking_easy:true,has_ac:true,parking:"附近公有停車場"},hours:{regular:"09:00-18:00",meal_slots:["09:00-18:00"],closed_days:["週二"]}}];
         mergeCuratedItems([...(Array.isArray(list)?list:[]),...legacySeed]);localStorage.setItem("radar2_v05_migrated_v1","1");
       }catch(err){console.warn("精選資料移轉未完成",err);}}
-    async function loadCuratedExternal(){for(const file of ["./curated-foods.min.json","./curated-foods.sample.json"]){try{const res=await fetch(file,{cache:"no-cache"});if(!res.ok)continue;const data=await res.json(),list=Array.isArray(data)?data:data.spots;
-      if(Array.isArray(list)&&list.length){const count=mergeCuratedItems(list);document.getElementById("curatedInfo").textContent=`已載入 ${file.slice(2)}，新增 ${count} 筆；與原美食口袋共用資料。`;renderCurated();renderPocket();renderManage();return;}
-      }catch(err){/* Standalone HTML or missing optional companion JSON: user can import manually. */}}
+
+    async function loadCuratedExternal(){
+      for(const file of ["./curated-foods.min.json","./curated-foods.sample.json"]){
+        try{
+          const res=await fetch(file,{cache:"no-cache"});
+          if(!res.ok)continue;
+          const data=await res.json(),list=Array.isArray(data)?data:data.spots;
+          if(Array.isArray(list)&&list.length){
+            const count=mergeCuratedItems(list);
+            document.getElementById("curatedInfo").textContent=`已載入 ${file.slice(2)}，新增 ${count} 筆；與原美食口袋共用資料。`;
+            renderCurated();renderPocket();renderManage();return;
+          }
+        }catch(err){}
+      }
       document.getElementById("curatedInfo").textContent="已整合內建及既有資料；也可到「管理設定」匯入精選 JSON 檔案。";
     }
     migrateV05();
     loadCuratedExternal();
-    // Keep curated results in sync with shared navigation, GPS and CRUD updates.
     const originalCuratedRadar=renderRadar;
     renderRadar=async function(){const result=await originalCuratedRadar();renderCurated();return result;};
     renderCurated();
