@@ -242,16 +242,34 @@
     /* Manage tab: search, grouping & inline edit */
     .manage-toolbar {
       position: sticky; top: 0; z-index: 50;
-      background: var(--bg); padding: 6px 0 8px;
-      display: flex; flex-direction: column; gap: 8px;
+      background: rgba(11, 15, 25, 0.96); backdrop-filter: blur(8px);
+      padding: 6px 0 8px; margin: 0 -2px;
+      display: flex; flex-direction: column; gap: 6px;
+      border-bottom: 1px solid rgba(51, 65, 85, 0.45);
+    }
+    .manage-search-wrap { position: relative; display: flex; align-items: center; }
+    .manage-search-wrap input { padding-right: 38px; }
+    .manage-search-clear {
+      position: absolute; right: 8px; width: 28px; height: 28px;
+      border: none; border-radius: 50%; background: #334155; color: #f8fafc;
+      font-size: 16px; font-weight: 900; line-height: 1; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .manage-pills-wrap { position: relative; }
+    .manage-pills-wrap::after {
+      content: ""; position: absolute; top: 0; right: 0; bottom: 0; width: 32px;
+      background: linear-gradient(to left, rgba(11, 15, 25, 0.96), rgba(11, 15, 25, 0));
+      pointer-events: none;
     }
     .manage-pills {
-      display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px;
+      display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none;
+      padding: 2px 28px 2px 0; -webkit-overflow-scrolling: touch;
     }
     .manage-pills::-webkit-scrollbar { display: none; }
     .m-pill {
       flex: 0 0 auto; border: 1px solid #475569; background: #1e293b; color: #e2e8f0;
       border-radius: 999px; padding: 6px 12px; font-size: 14px; font-weight: 800; cursor: pointer;
+      white-space: nowrap;
     }
     .m-pill.active { background: var(--accent); color: #0b0f19; border-color: var(--accent); }
     .m-group {
@@ -261,9 +279,32 @@
     .m-group-head {
       width: 100%; border: none; background: #1e293b; color: var(--text);
       padding: 12px 14px; font-size: 16px; font-weight: 900;
-      display: flex; justify-content: space-between; align-items: center; cursor: pointer;
+      display: flex; justify-content: space-between; align-items: center; gap: 8px; cursor: pointer;
+      text-align: left;
     }
     .m-group-body { padding: 8px; display: flex; flex-direction: column; gap: 8px; }
+    .m-row-top {
+      display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;
+    }
+    .m-row-title {
+      font-size: 17px; font-weight: 900; line-height: 1.3; color: var(--text);
+      flex: 1; min-width: 0; word-break: break-word;
+      display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+    }
+    .m-row-bottom {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 8px;
+    }
+    .m-row-addr {
+      font-size: 13px; color: var(--muted); flex: 1; min-width: 0;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .m-row-actions { display: flex; gap: 6px; flex-shrink: 0; align-items: center; }
+    .m-dist-badge {
+      font-size: 15px !important;
+      padding: 4px 10px !important;
+      font-weight: 900 !important;
+      letter-spacing: 0.2px;
+    }
     .m-inline-edit {
       margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--card-border);
       display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
@@ -532,14 +573,19 @@
       </div>
 
       <div class="manage-toolbar">
-        <input id="manageSearch" placeholder="搜尋店名、暱稱、地址、招牌菜、電話..." />
-        <div class="manage-pills" id="manageFilterPills">
-          <button class="m-pill active" data-mf="all">全部</button>
-          <button class="m-pill" data-mf="food">🍜 美食</button>
-          <button class="m-pill" data-mf="friend">👥 親友</button>
-          <button class="m-pill" data-mf="missing">🔴 待轉座標</button>
-          <button class="m-pill" data-mf="approx">🟡 概略座標</button>
-          <button class="m-pill" data-mf="disabled">⏸ 已停用</button>
+        <div class="manage-search-wrap">
+          <input id="manageSearch" placeholder="搜尋店名、暱稱、地址、招牌菜、電話..." />
+          <button type="button" id="btnManageSearchClear" class="manage-search-clear hidden" aria-label="清除搜尋">×</button>
+        </div>
+        <div class="manage-pills-wrap">
+          <div class="manage-pills" id="manageFilterPills">
+            <button class="m-pill active" data-mf="all">全部</button>
+            <button class="m-pill" data-mf="missing">🔴 待轉座標</button>
+            <button class="m-pill" data-mf="approx">🟡 概略座標</button>
+            <button class="m-pill" data-mf="food">🍜 美食</button>
+            <button class="m-pill" data-mf="friend">👥 親友</button>
+            <button class="m-pill" data-mf="disabled">⏸ 已停用</button>
+          </div>
         </div>
         <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
           <select class="compact" id="manageSort">
@@ -547,12 +593,12 @@
             <option value="distance">依距離近→遠</option>
             <option value="name">依名稱排序</option>
           </select>
-          <div style="display:flex; gap:6px;">
-            <button class="btn btn-sm" id="btnManageExpandAll">全部展開</button>
-            <button class="btn btn-sm" id="btnManageCollapseAll">全部收合</button>
+          <div style="display:flex; gap:6px; align-items:center;">
+            <button class="btn btn-sm" id="btnManageExpandAll">展開</button>
+            <button class="btn btn-sm" id="btnManageCollapseAll">收合</button>
           </div>
         </div>
-        <div class="hint" id="manageMatchCount"></div>
+        <div class="hint" id="manageMatchCount" style="margin:0;"></div>
       </div>
 
       <div id="manageList"></div>
@@ -804,7 +850,7 @@
         document.getElementById("nearbyList").innerHTML = nearFoods.map(s => `
           <div class="nearby-item">
             <div style="min-width:0;">
-              <div style="font-weight:900; font-size:18px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(s.alias || s.name)} <span class="badge b-verdict">${s.straight.toFixed(1)} km</span></div>
+              <div style="font-weight:900; font-size:18px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(s.alias || s.name)} <span class="badge b-verdict m-dist-badge">${s.straight.toFixed(1)} km</span></div>
               <div class="hint">${esc(s.signature || s.address || "")}</div>
             </div>
             <div style="display:flex; gap:6px;">
@@ -837,7 +883,7 @@
                 <div class="card-title-ellipsis">${esc(s.alias || s.name)}</div>
                 ${isFood ? `<span class="badge ${st.cls}">${st.text}</span>` : ""}
               </div>
-              <span class="badge b-verdict">${s.km.toFixed(1)} km</span>
+              <span class="badge b-verdict m-dist-badge">${s.km.toFixed(1)} km</span>
             </div>
             <div class="card-meta">
               <span>🚗 ${s.min}分${s.est ? "（估）" : ""}</span>
@@ -1247,13 +1293,15 @@
 
       container.innerHTML = Array.from(groups.entries()).map(([gName, items]) => {
         const pendingInGroup = items.filter(x => x.gq === "missing").length;
+        const approxInGroup = items.filter(x => x.gq === "approx").length;
         const isOpen = autoExpand || manageExpandedGroups.has(gName);
         return `
           <div class="m-group">
             <button type="button" class="m-group-head" data-toggle-group="${esc(gName)}">
-              <span>${isOpen ? "▾" : "▸"} ${esc(gName)} (${items.length})</span>
-              <span style="display:flex; gap:6px; align-items:center;">
+              <span style="min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${isOpen ? "▾" : "▸"} ${esc(gName)} (${items.length})</span>
+              <span style="display:flex; gap:4px; align-items:center; flex-shrink:0;">
                 ${pendingInGroup ? `<span class="badge b-closed">待轉 ${pendingInGroup}</span>` : ""}
+                ${approxInGroup ? `<span class="badge b-approx">概略 ${approxInGroup}</span>` : ""}
               </span>
             </button>
             ${isOpen ? `<div class="m-group-body">${items.map(({ s, gq, km }) => renderManageRow(s, gq, km)).join("")}</div>` : ""}
@@ -1263,53 +1311,38 @@
     }
 
     function renderManageRow(s, gq, km) {
-      const isInline = manageInlineOpenId === s.id;
       const gBadge = gq === "missing"
         ? `<span class="badge b-closed">待轉</span>`
         : gq === "approx"
           ? `<span class="badge b-approx">概略</span>`
-          : `<span class="badge b-open">${km.toFixed(1)}km</span>`;
+          : `<span class="badge b-open m-dist-badge">${km.toFixed(1)} km</span>`;
       return `
-        <div class="card ${s.kind === "food" ? "is-food" : ""}" style="margin:0; ${s.enabled === false ? "opacity:.6;" : ""}">
-          <div class="card-head-single">
-            <div class="card-title-single">
-              <div class="card-title-ellipsis" style="font-size:17px;">${s.kind === "food" ? "🍜" : "👥"} ${esc(s.alias || s.name)}</div>
-              ${gBadge}
-            </div>
-            <div style="display:flex; gap:5px; flex-shrink:0;">
-              <button type="button" class="btn btn-primary btn-sm" data-inline="${esc(s.id)}">${isInline ? "收合" : "快改"}</button>
-              <button type="button" class="btn btn-edit btn-sm" data-edit="${esc(s.id)}">完整</button>
-              <button type="button" class="btn btn-danger btn-sm" data-quick-del="${esc(s.id)}">刪</button>
+        <div class="card ${s.kind === "food" ? "is-food" : ""}" style="margin:0; padding:12px; ${s.enabled === false ? "opacity:.6;" : ""}">
+          <div class="m-row-top">
+            <div class="m-row-title">${s.kind === "food" ? "🍜" : "👥"} ${esc(s.alias || s.name)}</div>
+            <div style="flex-shrink:0;">${gBadge}</div>
+          </div>
+          <div class="m-row-bottom">
+            <div class="m-row-addr">${esc(s.address || (validCoords(s.lat, s.lng) ? `${(+s.lat).toFixed(4)}, ${(+s.lng).toFixed(4)}` : "未填地址"))}</div>
+            <div class="m-row-actions">
+              <button type="button" class="btn btn-edit btn-sm" data-edit="${esc(s.id)}">編輯</button>
+              <button type="button" class="btn btn-danger btn-sm" data-del="${esc(s.id)}">刪</button>
             </div>
           </div>
-          <div class="hint">${esc(s.address || (validCoords(s.lat, s.lng) ? `${(+s.lat).toFixed(4)}, ${(+s.lng).toFixed(4)}` : "未填地址"))}</div>
-          ${isInline ? `
-            <div class="m-inline-edit" data-inline-box="${esc(s.id)}">
-              <div>
-                <label class="fl">評價</label>
-                <select data-ie-field="verdict">
-                  ${Object.entries(VERDICT_LABEL).map(([k, v]) => `<option value="${k}" ${(s.verdict || "wishlist") === k ? "selected" : ""}>${v}</option>`).join("")}
-                </select>
-              </div>
-              <div>
-                <label class="fl">招牌菜</label>
-                <input data-ie-field="signature" value="${esc(s.signature || "")}" placeholder="選填" />
-              </div>
-              <div class="full m-inline-checks">
-                <label><input type="checkbox" data-ie-field="enabled" ${s.enabled !== false ? "checked" : ""} style="width:auto;" /> 啟用</label>
-                <label><input type="checkbox" data-ie-field="parking_easy" ${s.facilities?.parking_easy ? "checked" : ""} style="width:auto;" /> 🅿️ 好停車</label>
-                <label><input type="checkbox" data-ie-field="has_ac" ${s.facilities?.has_ac ? "checked" : ""} style="width:auto;" /> ❄️ 有冷氣</label>
-              </div>
-              <div class="full" style="display:flex; justify-content:flex-end; gap:8px;">
-                <button type="button" class="btn btn-nav btn-sm" data-ie-save="${esc(s.id)}">✓ 儲存快改</button>
-              </div>
-            </div>
-          ` : ""}
         </div>
       `;
     }
 
-    document.getElementById("manageSearch")?.addEventListener("input", renderManage);
+    document.getElementById("manageSearch")?.addEventListener("input", e => {
+      document.getElementById("btnManageSearchClear")?.classList.toggle("hidden", !e.target.value);
+      renderManage();
+    });
+    document.getElementById("btnManageSearchClear")?.addEventListener("click", () => {
+      const inp = document.getElementById("manageSearch");
+      if (inp) { inp.value = ""; inp.focus(); }
+      document.getElementById("btnManageSearchClear")?.classList.add("hidden");
+      renderManage();
+    });
     document.getElementById("manageSort")?.addEventListener("change", renderManage);
     document.getElementById("manageFilterPills")?.addEventListener("click", e => {
       const b = e.target.closest(".m-pill"); if (!b) return;
@@ -1318,6 +1351,7 @@
       renderManage();
     });
     document.getElementById("btnManageExpandAll")?.addEventListener("click", () => {
+      if (spots.length > 80 && !confirm(`目前共有 ${spots.length} 筆資料，全部展開在手機上可能較吃效能。確定要全部展開嗎？`)) return;
       spots.forEach(s => manageExpandedGroups.add(getRegionGroup(s)));
       renderManage();
     });
@@ -1617,7 +1651,7 @@
               <div class="card-title-ellipsis">${esc(s.alias||s.name)}</div>
               <span class="badge ${s.curOpen.open===true?"b-open":s.curOpen.open===false?"b-closed":"b-unknown"}">${s.curOpen.label}</span>
             </div>
-            <span class="badge b-verdict">${s.curKm.toFixed(1)} km</span>
+            <span class="badge b-verdict m-dist-badge">${s.curKm.toFixed(1)} km</span>
           </div>
           <div class="card-meta">
             <span>⭐ ${s.curScore===null?"尚無精選評分":s.curScore+" 分"}</span>
