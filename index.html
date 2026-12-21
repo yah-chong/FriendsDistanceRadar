@@ -238,6 +238,39 @@
       animation: pulseDot 2s infinite;
     }
     .map-toolbar { display:flex; gap:8px; flex-wrap:wrap; justify-content:space-between; align-items:center; margin-top:4px; }
+
+    /* Manage tab: search, grouping & inline edit */
+    .manage-toolbar {
+      position: sticky; top: 0; z-index: 50;
+      background: var(--bg); padding: 6px 0 8px;
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .manage-pills {
+      display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px;
+    }
+    .manage-pills::-webkit-scrollbar { display: none; }
+    .m-pill {
+      flex: 0 0 auto; border: 1px solid #475569; background: #1e293b; color: #e2e8f0;
+      border-radius: 999px; padding: 6px 12px; font-size: 14px; font-weight: 800; cursor: pointer;
+    }
+    .m-pill.active { background: var(--accent); color: #0b0f19; border-color: var(--accent); }
+    .m-group {
+      border: 1px solid var(--card-border); border-radius: 14px;
+      margin-bottom: 10px; overflow: hidden; background: #0f172a;
+    }
+    .m-group-head {
+      width: 100%; border: none; background: #1e293b; color: var(--text);
+      padding: 12px 14px; font-size: 16px; font-weight: 900;
+      display: flex; justify-content: space-between; align-items: center; cursor: pointer;
+    }
+    .m-group-body { padding: 8px; display: flex; flex-direction: column; gap: 8px; }
+    .m-inline-edit {
+      margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--card-border);
+      display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+    }
+    .m-inline-edit .full { grid-column: 1 / -1; }
+    .m-inline-checks { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; font-size: 14px; font-weight: 700; }
+
     @media(max-width:380px){.nav-btn{font-size:11px}.nav-btn .ico{font-size:18px}.curated-mode{font-size:15px}.card-head{flex-wrap:wrap}}
   </style>
 </head>
@@ -494,9 +527,34 @@
           <button class="btn btn-sm" id="btnClearCache">清路網快取</button>
         </div>
         <div class="hint" style="margin-top:10px;">
-          提醒：資料存於本機瀏覽器（localStorage），跨裝置請用 JSON 匯出／匯入；地址查詢使用公開 Nominatim，請避免高頻批次請求。
+          提醒：資料存於本機瀏覽器（localStorage），跨裝置請用 JSON 匯出／匯入。
         </div>
       </div>
+
+      <div class="manage-toolbar">
+        <input id="manageSearch" placeholder="搜尋店名、暱稱、地址、招牌菜、電話..." />
+        <div class="manage-pills" id="manageFilterPills">
+          <button class="m-pill active" data-mf="all">全部</button>
+          <button class="m-pill" data-mf="food">🍜 美食</button>
+          <button class="m-pill" data-mf="friend">👥 親友</button>
+          <button class="m-pill" data-mf="missing">🔴 待轉座標</button>
+          <button class="m-pill" data-mf="approx">🟡 概略座標</button>
+          <button class="m-pill" data-mf="disabled">⏸ 已停用</button>
+        </div>
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+          <select class="compact" id="manageSort">
+            <option value="problem">問題優先</option>
+            <option value="distance">依距離近→遠</option>
+            <option value="name">依名稱排序</option>
+          </select>
+          <div style="display:flex; gap:6px;">
+            <button class="btn btn-sm" id="btnManageExpandAll">全部展開</button>
+            <button class="btn btn-sm" id="btnManageCollapseAll">全部收合</button>
+          </div>
+        </div>
+        <div class="hint" id="manageMatchCount"></div>
+      </div>
+
       <div id="manageList"></div>
     </section>
   </div>
@@ -1110,26 +1168,224 @@
       });
     };
 
+    // --- Manage tab state & enhanced rendering ---
+    let manageFilter = "all";
+    let manageExpandedGroups = new Set();
+    let manageInlineOpenId = null;
+    let manageDeletedBackup = null;
+    let manageUndoTimer = null;
+
+    function getRegionGroup(s) {
+      const addr = String(s.address || "").replace(/^\d{3,6}\s*/, "").replace(/臺/g, "台");
+      const m = addr.match(/(.+?[縣市])(.+?[區鄉鎮市])/);
+      if (m) return `${m[1]}-${m[2]}`;
+      if (s.city) return s.city;
+      return validCoords(s.lat, s.lng) ? "其他已定位" : "未填地址（待確認）";
+    }
+
+    function getGeoQuality(s) {
+      if (!validCoords(s.lat, s.lng)) return "missing";
+      if (isApproxGeo(s)) return "approx";
+      return "exact";
+    }
+
     function renderManage() {
-      const validCount = spots.filter(s => validCoords(s.lat, s.lng)).length;
+      const q = (document.getElementById("manageSearch")?.value || "").trim().toLowerCase();
+      const sortMode = document.getElementById("manageSort")?.value || "problem";
+
+      const totalValid = spots.filter(s => validCoords(s.lat, s.lng)).length;
+      const totalApprox = spots.filter(s => validCoords(s.lat, s.lng) && isApproxGeo(s)).length;
       document.getElementById("storageStats").textContent =
-        `目前共 ${spots.length} 筆據點（美食 ${spots.filter(s => s.kind === "food").length} 筆 · 已定位 ${validCount} 筆 · 待轉 ${spots.length - validCount} 筆）`;
-      document.getElementById("manageList").innerHTML = spots.map(s => {
-        const coordText = validCoords(s.lat, s.lng) ? `${(+s.lat).toFixed(4)}, ${(+s.lng).toFixed(4)}` : "待轉座標";
+        `共 ${spots.length} 筆（美食 ${spots.filter(s => s.kind === "food").length} · 已定位 ${totalValid} · 概略 ${totalApprox} · 待轉 ${spots.length - totalValid}）`;
+
+      let list = spots.map(s => ({
+        s,
+        gq: getGeoQuality(s),
+        km: haversineKm(pos.lat, pos.lng, s.lat, s.lng),
+        group: getRegionGroup(s)
+      }));
+
+      if (manageFilter === "food") list = list.filter(x => x.s.kind === "food");
+      if (manageFilter === "friend") list = list.filter(x => x.s.kind === "friend");
+      if (manageFilter === "missing") list = list.filter(x => x.gq === "missing");
+      if (manageFilter === "approx") list = list.filter(x => x.gq === "approx");
+      if (manageFilter === "disabled") list = list.filter(x => x.s.enabled === false);
+
+      if (q) {
+        list = list.filter(({ s }) =>
+          [s.name, s.alias, s.address, s.signature, s.phone, s.note, s.city, s.lat, s.lng]
+            .filter(v => v !== undefined && v !== null && v !== "")
+            .join(" ").toLowerCase().includes(q)
+        );
+      }
+
+      if (sortMode === "problem") {
+        const rank = { missing: 0, approx: 1, exact: 2 };
+        list.sort((a, b) => rank[a.gq] - rank[b.gq] || a.km - b.km);
+      } else if (sortMode === "distance") {
+        list.sort((a, b) => a.km - b.km);
+      } else {
+        list.sort((a, b) => String(a.s.alias || a.s.name).localeCompare(String(b.s.alias || b.s.name), "zh-Hant"));
+      }
+
+      document.getElementById("manageMatchCount").textContent =
+        `篩選結果：${list.length} 筆（點擊地區列展開／收合）`;
+
+      const groups = new Map();
+      for (const item of list) {
+        if (!groups.has(item.group)) groups.set(item.group, []);
+        groups.get(item.group).push(item);
+      }
+
+      const autoExpand = !!q || groups.size <= 2;
+
+      const container = document.getElementById("manageList");
+      if (!list.length) {
+        container.innerHTML = `<div class="hint" style="text-align:center; padding:24px;">沒有符合條件的資料</div>`;
+        return;
+      }
+
+      container.innerHTML = Array.from(groups.entries()).map(([gName, items]) => {
+        const pendingInGroup = items.filter(x => x.gq === "missing").length;
+        const isOpen = autoExpand || manageExpandedGroups.has(gName);
         return `
-          <div class="card ${s.kind === "food" ? "is-food" : ""}">
-            <div class="card-head-single">
-              <div class="card-title-ellipsis">${s.kind === "food" ? "🍜" : "👥"} ${esc(s.alias || s.name)}</div>
-              <div class="card-actions">
-                <button class="btn btn-edit btn-sm" data-edit="${s.id}">編輯</button>
-                <button class="btn btn-danger btn-sm" data-del="${s.id}">刪除</button>
-              </div>
-            </div>
-            <div class="hint">${esc(s.address || coordText)}</div>
+          <div class="m-group">
+            <button type="button" class="m-group-head" data-toggle-group="${esc(gName)}">
+              <span>${isOpen ? "▾" : "▸"} ${esc(gName)} (${items.length})</span>
+              <span style="display:flex; gap:6px; align-items:center;">
+                ${pendingInGroup ? `<span class="badge b-closed">待轉 ${pendingInGroup}</span>` : ""}
+              </span>
+            </button>
+            ${isOpen ? `<div class="m-group-body">${items.map(({ s, gq, km }) => renderManageRow(s, gq, km)).join("")}</div>` : ""}
           </div>
         `;
       }).join("");
     }
+
+    function renderManageRow(s, gq, km) {
+      const isInline = manageInlineOpenId === s.id;
+      const gBadge = gq === "missing"
+        ? `<span class="badge b-closed">待轉</span>`
+        : gq === "approx"
+          ? `<span class="badge b-approx">概略</span>`
+          : `<span class="badge b-open">${km.toFixed(1)}km</span>`;
+      return `
+        <div class="card ${s.kind === "food" ? "is-food" : ""}" style="margin:0; ${s.enabled === false ? "opacity:.6;" : ""}">
+          <div class="card-head-single">
+            <div class="card-title-single">
+              <div class="card-title-ellipsis" style="font-size:17px;">${s.kind === "food" ? "🍜" : "👥"} ${esc(s.alias || s.name)}</div>
+              ${gBadge}
+            </div>
+            <div style="display:flex; gap:5px; flex-shrink:0;">
+              <button type="button" class="btn btn-primary btn-sm" data-inline="${esc(s.id)}">${isInline ? "收合" : "快改"}</button>
+              <button type="button" class="btn btn-edit btn-sm" data-edit="${esc(s.id)}">完整</button>
+              <button type="button" class="btn btn-danger btn-sm" data-quick-del="${esc(s.id)}">刪</button>
+            </div>
+          </div>
+          <div class="hint">${esc(s.address || (validCoords(s.lat, s.lng) ? `${(+s.lat).toFixed(4)}, ${(+s.lng).toFixed(4)}` : "未填地址"))}</div>
+          ${isInline ? `
+            <div class="m-inline-edit" data-inline-box="${esc(s.id)}">
+              <div>
+                <label class="fl">評價</label>
+                <select data-ie-field="verdict">
+                  ${Object.entries(VERDICT_LABEL).map(([k, v]) => `<option value="${k}" ${(s.verdict || "wishlist") === k ? "selected" : ""}>${v}</option>`).join("")}
+                </select>
+              </div>
+              <div>
+                <label class="fl">招牌菜</label>
+                <input data-ie-field="signature" value="${esc(s.signature || "")}" placeholder="選填" />
+              </div>
+              <div class="full m-inline-checks">
+                <label><input type="checkbox" data-ie-field="enabled" ${s.enabled !== false ? "checked" : ""} style="width:auto;" /> 啟用</label>
+                <label><input type="checkbox" data-ie-field="parking_easy" ${s.facilities?.parking_easy ? "checked" : ""} style="width:auto;" /> 🅿️ 好停車</label>
+                <label><input type="checkbox" data-ie-field="has_ac" ${s.facilities?.has_ac ? "checked" : ""} style="width:auto;" /> ❄️ 有冷氣</label>
+              </div>
+              <div class="full" style="display:flex; justify-content:flex-end; gap:8px;">
+                <button type="button" class="btn btn-nav btn-sm" data-ie-save="${esc(s.id)}">✓ 儲存快改</button>
+              </div>
+            </div>
+          ` : ""}
+        </div>
+      `;
+    }
+
+    document.getElementById("manageSearch")?.addEventListener("input", renderManage);
+    document.getElementById("manageSort")?.addEventListener("change", renderManage);
+    document.getElementById("manageFilterPills")?.addEventListener("click", e => {
+      const b = e.target.closest(".m-pill"); if (!b) return;
+      manageFilter = b.dataset.mf;
+      document.querySelectorAll("#manageFilterPills .m-pill").forEach(x => x.classList.toggle("active", x === b));
+      renderManage();
+    });
+    document.getElementById("btnManageExpandAll")?.addEventListener("click", () => {
+      spots.forEach(s => manageExpandedGroups.add(getRegionGroup(s)));
+      renderManage();
+    });
+    document.getElementById("btnManageCollapseAll")?.addEventListener("click", () => {
+      manageExpandedGroups.clear();
+      renderManage();
+    });
+
+    document.getElementById("manageList")?.addEventListener("click", e => {
+      const gBtn = e.target.closest("[data-toggle-group]");
+      if (gBtn) {
+        const g = gBtn.dataset.toggleGroup;
+        manageExpandedGroups.has(g) ? manageExpandedGroups.delete(g) : manageExpandedGroups.add(g);
+        renderManage();
+        return;
+      }
+      const inlineBtn = e.target.closest("[data-inline]");
+      if (inlineBtn) {
+        const id = inlineBtn.dataset.inline;
+        manageInlineOpenId = manageInlineOpenId === id ? null : id;
+        renderManage();
+        return;
+      }
+      const saveBtn = e.target.closest("[data-ie-save]");
+      if (saveBtn) {
+        const id = saveBtn.dataset.ieSave;
+        const s = spots.find(x => x.id === id); if (!s) return;
+        const box = saveBtn.closest("[data-inline-box]");
+        s.verdict = box.querySelector('[data-ie-field="verdict"]').value;
+        s.signature = box.querySelector('[data-ie-field="signature"]').value.trim();
+        s.enabled = box.querySelector('[data-ie-field="enabled"]').checked;
+        s.facilities = {
+          ...(s.facilities || {}),
+          parking_easy: box.querySelector('[data-ie-field="parking_easy"]').checked,
+          has_ac: box.querySelector('[data-ie-field="has_ac"]').checked
+        };
+        saveAll();
+        manageInlineOpenId = null;
+        renderManage(); renderRadar(); renderPocket(); renderCurated();
+        return;
+      }
+      const delBtn = e.target.closest("[data-quick-del]");
+      if (delBtn) {
+        const idx = spots.findIndex(x => x.id === delBtn.dataset.quickDel);
+        if (idx === -1) return;
+        const [removed] = spots.splice(idx, 1);
+        manageDeletedBackup = { removed, idx };
+        saveAll();
+        renderManage(); renderRadar(); renderPocket(); renderCurated();
+        clearTimeout(manageUndoTimer);
+        document.getElementById("toastTitle").textContent = `已刪除「${removed.alias || removed.name}」`;
+        document.getElementById("toastActions").innerHTML = `<button class="btn btn-nav btn-sm" id="btnUndoDelete">↩ 復原刪除</button>`;
+        document.getElementById("visitToast").classList.remove("hidden");
+        document.getElementById("btnUndoDelete").onclick = () => {
+          if (manageDeletedBackup) {
+            spots.splice(manageDeletedBackup.idx, 0, manageDeletedBackup.removed);
+            manageDeletedBackup = null;
+            saveAll();
+            renderManage(); renderRadar(); renderPocket(); renderCurated();
+          }
+          document.getElementById("visitToast").classList.add("hidden");
+        };
+        manageUndoTimer = setTimeout(() => {
+          manageDeletedBackup = null;
+          document.getElementById("visitToast").classList.add("hidden");
+        }, 5000);
+      }
+    });
 
     document.getElementById("btnExportJson").onclick = () => {
       const blob = new Blob([JSON.stringify({ schema: "radar2-v1", exportedAt: new Date().toISOString(), spots }, null, 2)], { type: "application/json" });
